@@ -34,7 +34,9 @@ func openBookmarkletForm(t *testing.T, router *gin.Engine) *http.Cookie {
 		`method="post"`, `action="/api/reading-list/bookmarklet-input"`,
 		`name="csrf_token" value="` + cookie.Value + `"`,
 		`<label for="url">`, `<label for="title">`, `<button type="submit">Save</button>`,
-		`Nothing has been saved yet.`,
+		`<p class="save-status">Nothing has been saved yet.</p>`,
+		`background: #fee2e2; border: 1px solid #dc2626;`,
+		`main { background: #450a0a; border-color: #f87171; }`,
 	} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("form missing %q", want)
@@ -89,6 +91,14 @@ func TestBookmarkletRequiresExplicitCSRFProtectedSave(t *testing.T) {
 	}
 	if count := readingListCount(t, router); count != 1 {
 		t.Fatalf("save created %d rows, want 1", count)
+	}
+	for _, want := range []string{
+		`background: #dcfce7; border: 1px solid #16a34a;`,
+		`main { background: #052e16; border-color: #4ade80;`,
+	} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("confirmation missing green saved state %q", want)
+		}
 	}
 	if rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Fatal("confirmation must not be cached or leak referrers")

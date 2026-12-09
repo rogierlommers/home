@@ -65,10 +65,10 @@ var readingListSavedPage = template.Must(template.New("reading-list-saved").Pars
   <style>
     :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f1eb; color: #25231f; }
-    main { box-sizing: border-box; width: min(92vw, 600px); padding: clamp(2rem, 8vw, 4rem); background: #fffdf9; border: 1px solid #ded8cf; border-radius: 24px; box-shadow: 0 18px 60px #5147351f; }
+    main { box-sizing: border-box; width: min(92vw, 600px); padding: clamp(2rem, 8vw, 4rem); background: #dcfce7; border: 1px solid #16a34a; border-radius: 24px; box-shadow: 0 18px 60px #5147351f; }
     .check { color: #28724f; font-size: 2rem; line-height: 1; }
     h1 { margin: 1rem 0 .6rem; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -.04em; }
-    p { color: #6b655c; line-height: 1.6; }
+    p { color: #14532d; line-height: 1.6; }
     dl { margin: 2rem 0; padding: 1.25rem; background: #f4f1eb; border-radius: 14px; }
     dt { margin-top: 1rem; color: #81796e; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     dt:first-child { margin-top: 0; }
@@ -77,9 +77,11 @@ var readingListSavedPage = template.Must(template.New("reading-list-saved").Pars
     .button { display: inline-block; padding: .8rem 1.1rem; border-radius: 10px; background: #2868a5; color: white; text-decoration: none; font-weight: 700; }
     @media (prefers-color-scheme: dark) {
       body { background: #1f211f; color: #f5f1e9; }
-      main { background: #292b28; border-color: #454740; box-shadow: none; }
-      p, dt { color: #b8b3a9; }
+      main { background: #052e16; border-color: #4ade80; box-shadow: none; }
+      p, .check { color: #bbf7d0; }
+      dt { color: #b8b3a9; }
       dl { background: #20221f; }
+      a:not(.button) { color: #93c5fd; }
     }
   </style>
 </head>

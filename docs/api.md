@@ -218,7 +218,11 @@ address. Avoid shared/broad NAT subnets. Verify each hop if a CDN precedes Caddy
 
 Dragging “Save to home” into your bookmarks bar creates a credential-free
 bookmarklet pointing at the current origin. Opening/refreshing its form never
-writes data. Saving requires an exact same-origin Origin header and a matching
+writes data. The review card has a red background and a prominent “Nothing has
+been saved yet” message. Only a successful save shows the green “Saved to your
+reading list” confirmation card. Both states remain distinct in dark mode and
+use text as well as color to communicate whether the page has been saved.
+Saving requires an exact same-origin Origin header and a matching
 hidden nonce/host-only `__Host-home_reading_list_csrf` cookie: Secure, HttpOnly,
 SameSite=Strict, 15-minute browser lifetime. Form bodies are capped at 16 KiB.
 Opening another form replaces the cookie; saving clears it. Expired/superseded

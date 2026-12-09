@@ -28,17 +28,18 @@ var readingListSaveForm = template.Must(template.New("reading-list-save").Parse(
   <style>
     :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f1eb; color: #25231f; }
-    main { box-sizing: border-box; width: min(92vw, 600px); padding: clamp(2rem, 8vw, 4rem); background: #fffdf9; border: 1px solid #ded8cf; border-radius: 24px; }
+    main { box-sizing: border-box; width: min(92vw, 600px); padding: clamp(2rem, 8vw, 4rem); background: #fee2e2; border: 1px solid #dc2626; border-radius: 24px; }
     h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -.04em; }
-    p { color: #6b655c; line-height: 1.6; }
+    p { color: #7f1d1d; line-height: 1.6; }
+    .save-status { font-size: 1.25rem; font-weight: 700; }
     label { display: block; margin: 1.25rem 0 .4rem; font-weight: 600; }
     input { box-sizing: border-box; width: 100%; padding: .75rem; border: 1px solid #ded8cf; border-radius: 8px; font: inherit; }
     button { margin: 1.5rem 1rem 0 0; padding: .8rem 1.1rem; border: 0; border-radius: 10px; background: #2868a5; color: white; font: inherit; font-weight: 700; cursor: pointer; }
     a { color: #2868a5; }
     @media (prefers-color-scheme: dark) {
       body { background: #1f211f; color: #f5f1e9; }
-      main { background: #292b28; border-color: #454740; }
-      p { color: #b8b3a9; }
+      main { background: #450a0a; border-color: #f87171; }
+      p { color: #fecaca; }
       input { background: #20221f; color: #f5f1e9; border-color: #454740; }
       a { color: #93c5fd; }
     }
@@ -47,7 +48,8 @@ var readingListSaveForm = template.Must(template.New("reading-list-save").Parse(
 <body>
   <main>
     <h1>Save to your reading list</h1>
-    <p>Review the address, then select Save. Nothing has been saved yet.</p>
+    <p class="save-status">Nothing has been saved yet.</p>
+    <p>Review the address, then select Save to save it to your reading list.</p>
     <form action="/api/reading-list/bookmarklet-input" method="post">
       <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
       <label for="url">Address</label>
