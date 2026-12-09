@@ -1,0 +1,1108 @@
+definitions:
+  httpapi.addReadingListItemRequest:
+    properties:
+      title:
+        type: string
+      url:
+        type: string
+    required:
+    - url
+    type: object
+  httpapi.alfredBookmarkItemResponse:
+    properties:
+      arg:
+        type: string
+      id:
+        type: integer
+      title:
+        type: string
+      uid:
+        type: string
+    type: object
+  httpapi.alfredBookmarksResponse:
+    properties:
+      cache:
+        $ref: '#/definitions/httpapi.alfredCacheResponse'
+      items:
+        items:
+          $ref: '#/definitions/httpapi.alfredBookmarkItemResponse'
+        type: array
+    type: object
+  httpapi.alfredCacheResponse:
+    properties:
+      seconds:
+        type: integer
+    type: object
+  httpapi.apiErrorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  httpapi.bookmarkCSVRequest:
+    properties:
+      content:
+        type: string
+    type: object
+  httpapi.bookmarkCSVResponse:
+    properties:
+      content:
+        type: string
+    type: object
+  httpapi.bookmarkResponse:
+    properties:
+      category_id:
+        type: integer
+      created_at:
+        type: string
+      hidden:
+        type: boolean
+      id:
+        type: integer
+      position:
+        type: integer
+      title:
+        type: string
+      url:
+        type: string
+    type: object
+  httpapi.categoryResponse:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  httpapi.createBookmarkRequest:
+    properties:
+      category_id:
+        type: integer
+      hidden:
+        type: boolean
+      title:
+        type: string
+      url:
+        type: string
+    required:
+    - title
+    - url
+    type: object
+  httpapi.createCategoryRequest:
+    properties:
+      name:
+        type: string
+    required:
+    - name
+    type: object
+  httpapi.healthResponse:
+    properties:
+      status:
+        type: string
+    type: object
+  httpapi.incidentManagerDutyResponse:
+    properties:
+      all_day:
+        type: boolean
+      description:
+        type: string
+      end:
+        type: string
+      location:
+        type: string
+      start:
+        type: string
+      summary:
+        type: string
+    type: object
+  httpapi.incidentManagerOverviewResponse:
+    properties:
+      duties:
+        items:
+          $ref: '#/definitions/httpapi.incidentManagerDutyResponse'
+        type: array
+      range_end:
+        type: string
+      range_start:
+        type: string
+      timezone:
+        type: string
+    type: object
+  httpapi.readingListItemResponse:
+    properties:
+      client_ip:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      referer:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+      user_agent:
+        type: string
+    type: object
+  httpapi.reorderBookmarksRequest:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+    required:
+    - ids
+    type: object
+  httpapi.reorderBookmarksResponse:
+    properties:
+      status:
+        type: string
+    type: object
+  httpapi.storageDownloadResponse:
+    properties:
+      client_ip:
+        type: string
+      filename:
+        type: string
+      timestamp:
+        type: string
+      user_agent:
+        type: string
+    type: object
+  httpapi.storageDownloadsResponse:
+    properties:
+      downloads:
+        items:
+          $ref: '#/definitions/httpapi.storageDownloadResponse'
+        type: array
+      limit:
+        type: integer
+    type: object
+  httpapi.storageFileResponse:
+    properties:
+      content_type:
+        type: string
+      filename:
+        type: string
+      path:
+        type: string
+      size:
+        type: integer
+      uploaded_at:
+        type: string
+    type: object
+  httpapi.toggleBookmarkHiddenRequest:
+    properties:
+      hidden:
+        type: boolean
+    type: object
+  httpapi.updateBookmarkRequest:
+    properties:
+      category_id:
+        type: integer
+      hidden:
+        type: boolean
+      title:
+        type: string
+      url:
+        type: string
+    required:
+    - title
+    - url
+    type: object
+  httpapi.uploadStorageFileResponse:
+    properties:
+      filename:
+        type: string
+      path:
+        type: string
+      size:
+        type: integer
+      uploaded_at:
+        type: string
+    type: object
+  httpapi.uploadStorageFileResult:
+    properties:
+      error:
+        type: string
+      filename:
+        type: string
+      path:
+        type: string
+      size:
+        type: integer
+      status:
+        type: string
+      uploaded_at:
+        type: string
+    type: object
+  httpapi.uploadStorageFilesResponse:
+    properties:
+      failed:
+        type: integer
+      results:
+        items:
+          $ref: '#/definitions/httpapi.uploadStorageFileResult'
+        type: array
+      status:
+        type: string
+      uploaded:
+        type: integer
+    type: object
+info:
+  contact: {}
+  description: |-
+    API documentation generated from handler annotations.
+    Dashboard routes trust the upstream VoidAuth ingress; /api/external routes require API_TOKEN.
+  title: home API
+  version: 0.1.0
+paths:
+  /api/bookmark-csv:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.bookmarkCSVResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Get additional bookmark CSV text
+      tags:
+      - bookmarks
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Bookmark CSV payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.bookmarkCSVRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.bookmarkCSVResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Save additional bookmark CSV text
+      tags:
+      - bookmarks
+  /api/bookmarks:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/httpapi.bookmarkResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: List bookmarks
+      tags:
+      - bookmarks
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Bookmark payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.createBookmarkRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpapi.bookmarkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Create a bookmark
+      tags:
+      - bookmarks
+  /api/bookmarks/{id}:
+    delete:
+      parameters:
+      - description: Bookmark ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Delete a bookmark
+      tags:
+      - bookmarks
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Bookmark ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Bookmark payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.updateBookmarkRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.bookmarkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Update a bookmark
+      tags:
+      - bookmarks
+  /api/bookmarks/{id}/hidden:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Bookmark ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Hidden status
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.toggleBookmarkHiddenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.bookmarkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Toggle bookmark hidden status
+      tags:
+      - bookmarks
+  /api/bookmarks/alfred:
+    get:
+      parameters:
+      - description: Include hidden bookmarks
+        in: query
+        name: include_hidden
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.alfredBookmarksResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: List bookmarks in Alfred workflow format
+      tags:
+      - bookmarks
+  /api/bookmarks/reorder:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Ordered bookmark IDs
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.reorderBookmarksRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.reorderBookmarksResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Reorder bookmarks
+      tags:
+      - bookmarks
+  /api/categories:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/httpapi.categoryResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: List categories
+      tags:
+      - bookmarks
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Category payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.createCategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpapi.categoryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Create a category
+      tags:
+      - bookmarks
+  /api/external/bookmarks:
+    get:
+      parameters:
+      - description: Include hidden bookmarks
+        in: query
+        name: include_hidden
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/httpapi.bookmarkResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      security:
+      - ExternalBearerAuth: []
+      summary: List bookmarks using an API token
+      tags:
+      - external
+  /api/external/bookmarks/alfred:
+    get:
+      parameters:
+      - description: Include hidden bookmarks
+        in: query
+        name: include_hidden
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.alfredBookmarksResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      security:
+      - ExternalBearerAuth: []
+      summary: List bookmarks in Alfred format using an API token
+      tags:
+      - external
+  /api/external/mail/send:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Uses the same mail payload as Notify. Bearer authentication only.
+        Total multipart request limit is 32 MiB; each attachment is limited to 10
+        MiB.
+      parameters:
+      - description: Email body
+        in: formData
+        name: body
+        required: true
+        type: string
+      - description: Email subject (generated from body when omitted)
+        in: formData
+        name: subject
+        type: string
+      - description: Explicit recipient email address
+        in: formData
+        name: to
+        type: string
+      - description: Configured destination (defaults to private when to is omitted);
+          cannot be combined with to
+        enum:
+        - private
+        - work
+        in: formData
+        name: recipient
+        type: string
+      - description: File attachments (repeat for multiple files)
+        in: formData
+        name: attachments
+        type: file
+      produces:
+      - text/plain
+      responses:
+        "202":
+          description: Mail accepted for sending
+        "400":
+          description: Invalid mail payload
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "413":
+          description: Request exceeds 32 MiB
+        "415":
+          description: Multipart form required
+        "503":
+          description: External API or mail service unavailable
+      security:
+      - ExternalBearerAuth: []
+      summary: Queue email using an API token
+      tags:
+      - external
+  /api/external/reading-list/items:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Reading-list payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.addReadingListItemRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpapi.readingListItemResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      security:
+      - ExternalBearerAuth: []
+      summary: Add reading-list item using an API token
+      tags:
+      - external
+  /api/external/reading-list/rss:
+    get:
+      produces:
+      - application/rss+xml
+      responses:
+        "200":
+          description: RSS feed XML
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      security:
+      - ExternalBearerAuth: []
+      - ExternalQueryToken: []
+      summary: Reading-list RSS feed using an API token
+      tags:
+      - external
+  /api/health:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.healthResponse'
+      summary: Health check
+      tags:
+      - health
+  /api/incident-manager:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.incidentManagerOverviewResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Get upcoming incident-manager duties
+      tags:
+      - incident-manager
+  /api/mail/send:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Email body
+        in: formData
+        name: body
+        required: true
+        type: string
+      - description: Email subject
+        in: formData
+        name: subject
+        type: string
+      - description: Explicit recipient email address
+        in: formData
+        name: to
+        type: string
+      - description: Configured destination (defaults to private when to is omitted);
+          cannot be combined with to
+        enum:
+        - private
+        - work
+        in: formData
+        name: recipient
+        type: string
+      - description: File attachments (can be multiple)
+        in: formData
+        name: attachments
+        type: file
+      produces:
+      - text/plain
+      responses:
+        "202":
+          description: Mail accepted for sending
+        "400":
+          description: Bad request
+        "503":
+          description: Service unavailable
+      summary: Send email message with optional attachments
+      tags:
+      - mail
+  /api/reading-list/bookmarklet-input:
+    get:
+      parameters:
+      - description: URL to review; GET never saves it
+        in: query
+        name: url
+        required: true
+        type: string
+      - description: Optional title
+        in: query
+        name: title
+        type: string
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: Save form with a CSRF token
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Review a bookmarklet URL before saving (VoidAuth ingress required)
+      tags:
+      - reading-list
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      parameters:
+      - description: URL to save
+        in: formData
+        name: url
+        required: true
+        type: string
+      - description: Optional title
+        in: formData
+        name: title
+        type: string
+      - description: Token from the save form; matching secure cookie and same-origin
+          Origin header required
+        in: formData
+        name: csrf_token
+        required: true
+        type: string
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: Saved-item confirmation page
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Save a reviewed bookmarklet URL (VoidAuth ingress and CSRF checks required)
+      tags:
+      - reading-list
+  /api/reading-list/items:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/httpapi.readingListItemResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: List reading-list items
+      tags:
+      - reading-list
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Reading-list payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.addReadingListItemRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpapi.readingListItemResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Add reading-list item
+      tags:
+      - reading-list
+  /api/reading-list/rss:
+    get:
+      produces:
+      - application/rss+xml
+      responses:
+        "200":
+          description: RSS feed XML
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Reading-list RSS feed
+      tags:
+      - reading-list
+  /api/storage/downloads:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.storageDownloadsResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: List recent storage download responses (VoidAuth-protected ingress)
+      tags:
+      - storage
+  /api/storage/files:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/httpapi.storageFileResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: List uploaded storage files
+      tags:
+      - storage
+  /api/storage/files/{filename}:
+    get:
+      parameters:
+      - description: Stored filename
+        in: path
+        name: filename
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Download a storage file
+      tags:
+      - storage
+  /api/storage/upload:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: File to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpapi.uploadStorageFileResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Upload a file to server storage
+      tags:
+      - storage
+  /api/storage/uploads:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Files to upload (repeat field)
+        in: formData
+        name: files
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpapi.uploadStorageFilesResponse'
+        "207":
+          description: Multi-Status
+          schema:
+            $ref: '#/definitions/httpapi.uploadStorageFilesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Upload multiple files to server storage
+      tags:
+      - storage
+securityDefinitions:
+  ExternalBearerAuth:
+    description: Send Bearer followed by the configured API_TOKEN.
+    in: header
+    name: Authorization
+    type: apiKey
+  ExternalQueryToken:
+    description: API_TOKEN query alternative for the external RSS route only. Prefer
+      the Bearer header.
+    in: query
+    name: token
+    type: apiKey
+swagger: "2.0"

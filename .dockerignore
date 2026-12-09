@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/.env
+**/.env.*
+backend/web/dist
+backend/home
+**/uploads
+data
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/test-results
+**/playwright-report

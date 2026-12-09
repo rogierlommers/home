@@ -1,0 +1,18 @@
+services:
+  home:
+    build: .
+    image: ${HOME_IMAGE:-home:local}
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HTTP_BIND_ADDR: 0.0.0.0:3000
+      SQLITE_PATH: /data/home.db
+      STORAGE_UPLOAD_DIR: /data/uploads
+    volumes:
+      - home-data:/data
+    restart: unless-stopped
+volumes:
+  home-data:

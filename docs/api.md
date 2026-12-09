@@ -1,0 +1,240 @@
+# home API and operations
+
+## Authentication and ingress
+
+VoidAuth authenticates dashboard requests at your ingress. home does not check
+login credentials, session cookies, or identity headers for dashboard APIs. Any
+client reaching the listening port directly has full read/write access. Keep it
+private with private networks/firewalls or a loopback-only port binding. Use
+HTTPS at ingress; this project does not configure or deploy your ingress.
+
+Only these external method/path pairs validate the shared `API_TOKEN`:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/external/reading-list/items` | Add a reading-list entry |
+| POST | `/api/external/mail/send` | Queue an email |
+| GET | `/api/external/reading-list/rss` | RSS |
+| GET | `/api/external/bookmarks` | Bookmark JSON |
+| GET | `/api/external/bookmarks/alfred` | Alfred workflow output |
+
+An empty/whitespace token disables these routes with `503`; missing/invalid
+credentials return `401` with a `home-external-api` Bearer challenge. Use
+`Authorization: Bearer <token>`. Only external RSS also accepts `?token=...` for
+readers unable to set headers. An Authorization header takes precedence and an
+invalid one never falls back to query credentials. Duplicate tokens are rejected.
+External responses use `Cache-Control: no-store`; application access logs omit
+query strings and handlers strip authenticated query tokens before downstream
+processing. Redact query tokens at the ingress and in monitoring too.
+
+All token holders share the same privileges, including sending mail to an
+explicit address. There are no per-app accounts, revocation, scopes, or rate
+limits. Rotating the token revokes all clients. Store it in server-side client
+configuration, never in the frontend or bookmarklet. Query-token URLs are secrets
+even when used only to fetch RSS: a leaked token also authorizes the other routes.
+
+Ingress bypasses must be limited to those method/path pairs. Optionally expose
+only `GET /api/storage/files/*` for public downloads; anyone who knows or guesses
+a file URL can download it. Keep listing, uploads, download history, the original
+mail/bookmark/reading-list APIs, Swagger, and both bookmarklet methods behind
+VoidAuth. Making all of `/api/` public defeats that boundary.
+
+Example Caddy matchers (replace the hostname, upstream, and existing VoidAuth
+snippet for your private deployment; validate the merged configuration first):
+
+```caddyfile
+home.example.com {
+    @external_get {
+        method GET
+        path /api/external/bookmarks /api/external/bookmarks/alfred /api/external/reading-list/rss
+    }
+    @external_post {
+        method POST
+        path /api/external/reading-list/items /api/external/mail/send
+    }
+    @public_files {
+        method GET
+        path /api/storage/files/*
+    }
+    handle @external_get {
+        reverse_proxy 127.0.0.1:3000
+    }
+    handle @external_post {
+        reverse_proxy 127.0.0.1:3000
+    }
+    handle @public_files {
+        reverse_proxy 127.0.0.1:3000
+    }
+    handle {
+        import voidauth
+        reverse_proxy 127.0.0.1:3000
+    }
+}
+```
+
+Remove the optional public-files handler if you want all downloads protected.
+Preserve Authorization, public Host, Origin, and forwarded HTTPS scheme headers.
+
+## Bookmarks and categories
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, POST | `/api/categories` | List/create categories (`{"name":"Personal"}`) |
+| GET, POST | `/api/bookmarks` | List/create bookmarks |
+| PATCH, DELETE | `/api/bookmarks/{id}` | Edit/delete a bookmark |
+| PATCH | `/api/bookmarks/{id}/hidden` | Set `{"hidden":true}` |
+| PATCH | `/api/bookmarks/reorder` | Set `{"ids":[2,1]}` for all bookmarks |
+| GET | `/api/bookmarks/alfred` | Alfred workflow JSON |
+| GET, PUT | `/api/bookmark-csv` | Separate Alfred-only CSV text |
+
+Create/edit JSON uses `title` for the bookmark **name**, `url`, one optional
+`category_id`, and `hidden` (default false). Names must be nonblank and URLs must
+be absolute HTTP(S). Category `0`, omitted, or `null` means Uncategorized; a
+positive ID must exist. Negative, array, or multiple category values are not a
+supported model. Every edit sends the full fields, including `hidden`; the UI
+does so to retain that flag. Tags are not part of the bookmark model or response.
+Names/categories/URLs are trimmed; duplicate URLs and category names are rejected
+case-insensitively. IDs, position, hidden, and creation time are returned.
+
+Normal listing and Alfred exclude hidden links. Both accept
+`?include_hidden=true`; hidden is a presentation flag, not authorization.
+The dashboard uses that option for management and filters hidden entries from
+normal display. Reorder payloads include all bookmarks exactly once, including
+hidden entries; writes are transactional.
+
+Example:
+
+```json
+{"title":"Calendar","url":"https://calendar.example.com","category_id":1,"hidden":false}
+```
+
+Alfred returns `{"cache":{"seconds":3600},"items":[{"uid":"...","id":1,"title":"Calendar","arg":"https://calendar.example.com"}]}`.
+The title is the name alone, never a category/tag prefix. The additional CSV
+API accepts/returns `{"content":"..."}`. Rows contain `"name","URL"` and appear
+only in Alfred output; CSV is independent of normal bookmarks and not exposed
+as another homepage organizing system. CSV items omit `id`. Parsing stops at
+the first malformed row, skipping empty URLs.
+
+## Notify
+
+`POST /api/mail/send` and the token-protected external equivalent accept
+**multipart/form-data**, including without attachments. Fields: required `body`,
+optional `subject`, `recipient` (`private`/`work`), `to`, and repeated
+`attachments`. JSON is not supported. `recipient` selects a configured server
+destination; it cannot be combined with `to`. With neither, private is used.
+Unknown recipients return `400`; an unconfigured selected destination returns
+`503` without falling back. Message prefixes have no routing meaning.
+
+When subject is absent, the first nonempty body line supplies it, limited to 80
+characters. Each attachment is limited to 10 MiB; oversized files are rejected,
+not truncated. External mail also enforces a 32 MiB total request limit (`413`),
+multipart media type (`415`), and authenticates before parsing uploads. Accepted
+calls return `202` (queued, not necessarily delivered). Disabled SMTP or full
+queues return `503`. Later delivery failures are logged. There is no idempotency
+key; retrying an ambiguous network failure may queue duplicates.
+
+The UI defaults to Private email, supports picker/drop attachments, and detects
+duplicates by name, size, and last-modified time. Sending locks the form. Failure
+retains the draft/attachments; success clears them and restores Private email.
+
+SMTP settings: `MAILER_SMTP_HOST`, `MAILER_SMTP_FROM`, optional username/password,
+and `SMTP_PORT` (587). Destinations: `MAILER_EMAIL_PRIVATE`, `MAILER_EMAIL_WORK`.
+If host or from is empty, the mailer is disabled. Credentials stay server-side.
+
+## Storage
+
+- `POST /api/storage/upload`: multipart `file`.
+- `POST /api/storage/uploads`: repeated multipart `files`, at most 20 per request.
+  Returns `201` for all success or `207` with individual results for partial/all
+  failures. The UI keeps only failed files selected for retry.
+- `GET /api/storage/files`: listing.
+- `GET /api/storage/files/{filename}`: download/preview.
+- `GET /api/storage/downloads`: private history.
+
+Uploads do not overwrite existing names. Default maximum: 100 MiB per file.
+`STORAGE_UPLOAD_DIR` defaults to `uploads`; Docker uses `/data/uploads`.
+`STORAGE_CLEANUP_DAYS` defaults to 30; `0` disables scheduled cleanup. Startup
+cleanup may remove expired uploads immediately. There is no GUI delete feature.
+
+History is persisted in SQLite, newest recorded response first, capped by the
+positive `STORAGE_DOWNLOAD_HISTORY_LIMIT` (1000). It includes filename, client
+IP, UTC RFC3339 timestamp, and user agent. The UI formats time in the browser's
+local timezone and escapes all metadata. Successful `200`, `206`, and `304` GETs
+count; failures/listing/invalid ranges do not. Previews, range requests, and
+revalidation count separately. Entries record server responses, not complete
+receipt. File and history responses use `no-store`; older cache hits that never
+reach the server cannot be tracked. Pruning live history does not remove backups.
+Download metadata is sensitive: keep history and the SQLite file private.
+
+Set `TRUSTED_PROXIES` to comma-separated ingress peer IPs/CIDRs **as home sees
+them**, not the auth server's address. Empty trusts no forwarded headers; invalid
+entries fail initialization. Only `X-Forwarded-For` from trusted peers informs
+download/log client IPs, walking from the rightmost peer to the first untrusted
+address. Avoid shared/broad NAT subnets. Verify each hop if a CDN precedes Caddy.
+
+## Reading list
+
+- `POST /api/reading-list/items`: JSON `url`, optional `title`; requires JSON media
+  type (`415` otherwise). An absent title is scraped from the page.
+- `GET /api/reading-list/items`: private listing with request provenance.
+- `GET /api/reading-list/rss`: personal RSS feed.
+- `GET /api/reading-list/bookmarklet-input?url=...&title=...`: review form only.
+- `POST /api/reading-list/bookmarklet-input`: explicit, CSRF-protected save.
+
+Dragging “Save to home” into your bookmarks bar creates a credential-free
+bookmarklet pointing at the current origin. Opening/refreshing its form never
+writes data. Saving requires an exact same-origin Origin header and a matching
+hidden nonce/host-only `__Host-home_reading_list_csrf` cookie: Secure, HttpOnly,
+SameSite=Strict, 15-minute browser lifetime. Form bodies are capped at 16 KiB.
+Opening another form replaces the cookie; saving clears it. Expired/superseded
+forms must be reopened. Invalid CSRF returns `403` without writing. Confirmation
+provides a link to the saved page, never an automatic redirect. `return_to` is
+ignored. Use HTTPS so the secure cookie works; protect both methods at ingress.
+
+The form uses `Referrer-Policy: same-origin` to retain browser Origin on POST;
+do not override it to `no-referrer` at ingress. Confirmation uses `no-referrer`.
+The JSON external API remains available for non-browser clients with Bearer auth.
+
+Private item JSON includes `client_ip`, `user_agent`, and `referer` (origin only,
+without path/query). These are not in RSS or confirmation pages. Browser-save
+metadata describes the save POST, not the original source-page navigation.
+Reading-list IP extraction retains its distinct behavior: first valid forwarded
+IP if provided, otherwise the connection IP. It does not authenticate forwarded
+headers, so direct clients can forge it. Keep the port private and regard request
+metadata as client-supplied, not verified identity. Old entries can have no details.
+
+`READING_LIST_CLEANUP_DAYS` defaults to 30; `0` disables cleanup. Startup cleanup
+can immediately remove expired entries.
+
+## Incident manager
+
+`GET /api/incident-manager` returns today's duties and the next 13 days, with
+`timezone`, `range_start`, `range_end`, and `duties`. Each duty includes summary,
+description, location, start/end timestamps, and `all_day`. Disabled configuration
+returns `503`; a failed calendar load returns `502`; an empty successful feed
+has an explicit empty UI state. Calendar text is rendered as text, never HTML.
+
+`INCIDENT_MANAGER_ICAL_URL` enables the worker and overview. Treat token-bearing
+URLs as secrets. It requires `INCIDENT_MANAGER_NOTIFICATION_EMAILS`, a
+comma-separated recipient list. `INCIDENT_MANAGER_NOTIFICATION_TIME` defaults to
+`17:00`. Scheduling and target days use **Europe/Amsterdam**, including DST.
+The daily worker fetches an iCalendar feed and emails next-day overlapping duties
+to each recipient separately. All-day, timed, recurring RRULE/EXDATE, and
+cancelled events are handled. Opening the dashboard does not send notifications.
+
+## General configuration and health
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `HTTP_BIND_ADDR` | `0.0.0.0:3000` | Listen address |
+| `SQLITE_PATH` | `home.db` locally | Database; Docker uses `/data/home.db` |
+| `LOG_LEVEL` | info logging | Logrus level |
+| `ENABLE_ACCESS_LOGS` | false | Method/path logs with queries omitted |
+| `TRUSTED_PROXIES` | empty | Narrow trusted ingress peers |
+
+Use `.env.example` for the complete settings inventory. Existing process
+variables take precedence over an optional `.env`. Invalid numeric limits and
+enabled-calendar settings fail configuration loading. `/api/health` returns
+`{"status":"ok"}`; it is a liveness check, not provider-delivery verification.
+Ingress policy controls external health access. The API specification lives at
+`/openapi.yaml`, and the interactive UI at `/docs/index.html`.

@@ -1,0 +1,15 @@
+.env
+**/.env
+.env.*
+!.env.example
+frontend/node_modules/
+frontend/playwright-report/
+frontend/test-results/
+backend/web/dist/
+backend/home
+data/
+uploads/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
