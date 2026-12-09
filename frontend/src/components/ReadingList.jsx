@@ -19,11 +19,7 @@ export default function ReadingList() {
   }, []);
   return (
     <>
-      <SectionHeader
-        eyebrow="FOR A QUIETER MOMENT"
-        title="Worth coming back to."
-        description="Interesting things don’t have to interrupt what you’re doing."
-      >
+      <SectionHeader title="Reading list">
         <a className="button secondary" href="/api/reading-list/rss">
           <Rss size={16} />
           RSS feed

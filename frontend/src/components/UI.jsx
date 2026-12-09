@@ -61,17 +61,25 @@ export function Loading({ children = "Loading your space…" }) {
 }
 export function SectionHeader({ eyebrow, title, description, children }) {
   return (
-    <header className="section-header">
+    <header
+      className={`section-header ${!eyebrow && !description ? "compact-header" : ""}`}
+    >
       <div>
-        <p className="eyebrow">{eyebrow}</p>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
-        <p className="description">{description}</p>
+        {description && <p className="description">{description}</p>}
       </div>
-      <div className="header-actions">{children}</div>
+      {children && <div className="header-actions">{children}</div>}
     </header>
   );
 }
-export function Modal({ title, children, onClose, busy = false }) {
+export function Modal({
+  title,
+  children,
+  onClose,
+  busy = false,
+  className = "",
+}) {
   const dialog = useRef();
   useEffect(() => {
     const node = dialog.current;
@@ -85,7 +93,7 @@ export function Modal({ title, children, onClose, busy = false }) {
   return (
     <dialog
       ref={dialog}
-      className="modal"
+      className={`modal ${className}`}
       aria-labelledby="modal-title"
       onCancel={(event) => {
         event.preventDefault();

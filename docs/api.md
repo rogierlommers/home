@@ -112,8 +112,17 @@ Alfred returns `{"cache":{"seconds":3600},"items":[{"uid":"...","id":1,"title":"
 The title is the name alone, never a category/tag prefix. The additional CSV
 API accepts/returns `{"content":"..."}`. Rows contain `"name","URL"` and appear
 only in Alfred output; CSV is independent of normal bookmarks and not exposed
-as another homepage organizing system. CSV items omit `id`. Parsing stops at
-the first malformed row, skipping empty URLs.
+as another homepage organizing system. The Bookmarks toolbar's **Edit CSV** button
+opens a full-content, non-wrapping text editor backed by these GET/PUT routes.
+Editing and saving are unavailable until a valid text response has loaded; failed
+loads offer a retry rather than an editable blank document. Save errors retain
+the draft, and pending saves lock editing/closing to prevent duplicate writes.
+The dialog closes only after a successful JSON response confirms the submitted
+contents; an HTML login response or an invalid acknowledgment retains the draft.
+Saving replaces the whole CSV, including clearing it when the editor is empty.
+Cancel, Escape, or closing the dialog discards unsaved edits when no save is in
+progress. CSV items omit `id`. Parsing stops at the first malformed row, skipping
+empty URLs; the editor does not validate or rewrite the CSV format.
 
 ## Notify
 

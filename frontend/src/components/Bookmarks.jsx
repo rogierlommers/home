@@ -2,24 +2,17 @@ import { useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Bookmark,
   EyeOff,
+  FilePenLine,
   FolderPlus,
   Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
 import { api, hostname, safeURL, useResource, write } from "../api";
-import {
-  Button,
-  Empty,
-  ErrorMessage,
-  Loading,
-  Modal,
-  Refresh,
-  SectionHeader,
-} from "./UI";
+import { Button, Empty, ErrorMessage, Loading, Modal, Refresh } from "./UI";
+import BookmarkCSV from "./BookmarkCSV";
 
 export function groupBookmarks(categories, bookmarks, includeHidden) {
   const visible = bookmarks.filter(
@@ -196,7 +189,9 @@ export default function Bookmarks({ notify }) {
   }
   async function move(bookmark, direction) {
     const group = bookmarks.data.filter(
-      (item) => item.category_id === bookmark.category_id && (showHidden || !item.hidden),
+      (item) =>
+        item.category_id === bookmark.category_id &&
+        (showHidden || !item.hidden),
     );
     const neighbor =
       group[group.findIndex((item) => item.id === bookmark.id) + direction];
@@ -218,77 +213,51 @@ export default function Bookmarks({ notify }) {
   }
   return (
     <>
-      <SectionHeader
-        eyebrow="YOUR EVERYDAY, ORGANIZED"
-        title="Good to be home."
-        description="Your favorite corners of the internet. All in one quiet place."
-      >
-        <Button
-          icon={FolderPlus}
-          className="secondary"
-          onClick={() => {
-            setCategoryError("");
-            setModal({ type: "category" });
-          }}
-        >
-          New category
-        </Button>
-        <Button
-          icon={Plus}
-          className="primary"
-          onClick={() => setModal({ type: "bookmark" })}
-        >
-          Add bookmark
-        </Button>
-      </SectionHeader>
-      <div className="welcome-card">
-        <div>
-          <span className="pill">
-            <span className="status-dot" /> A SPACE OF YOUR OWN
-          </span>
-          <h2>
-            Less looking.
-            <br />
-            More finding.
-          </h2>
-          <p>Keep the things you reach for close.</p>
-        </div>
-        <div className="welcome-art" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="art-tile tile-one">
-            <Bookmark size={28} strokeWidth={1.4} />
-          </div>
-          <div className="art-tile tile-two">
-            <ArrowUpRight size={35} strokeWidth={1.4} />
-          </div>
-          <div className="art-spark">✦</div>
-        </div>
-      </div>
-      <div className="collection-toolbar">
-        <div>
-          <h2>
-            Your bookmarks <span className="count">{visibleCount}</span>
-          </h2>
-          <p className="muted">
-            Grouped by category. Nothing more, nothing less.
-          </p>
-        </div>
-        <div className="toolbar-actions">
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={showHidden}
-              onChange={(event) => setShowHidden(event.target.checked)}
+      <header className="bookmarks-toolbar">
+        <h1>
+          Bookmarks <span className="count">{visibleCount}</span>
+        </h1>
+        <div className="bookmark-actions">
+          <Button
+            icon={FolderPlus}
+            className="secondary"
+            onClick={() => {
+              setCategoryError("");
+              setModal({ type: "category" });
+            }}
+          >
+            New category
+          </Button>
+          <Button
+            icon={FilePenLine}
+            className="secondary"
+            onClick={() => setModal({ type: "csv" })}
+          >
+            Edit CSV
+          </Button>
+          <Button
+            icon={Plus}
+            className="primary"
+            onClick={() => setModal({ type: "bookmark" })}
+          >
+            Add bookmark
+          </Button>
+          <div className="toolbar-actions">
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(event) => setShowHidden(event.target.checked)}
+              />
+              Show hidden
+            </label>
+            <Refresh
+              loading={bookmarks.loading || categories.loading}
+              onClick={refresh}
             />
-            Show hidden
-          </label>
-          <Refresh
-            loading={bookmarks.loading || categories.loading}
-            onClick={refresh}
-          />
+          </div>
         </div>
-      </div>
+      </header>
       <ErrorMessage>
         {error || bookmarks.error || categories.error}
       </ErrorMessage>
@@ -317,58 +286,52 @@ export default function Bookmarks({ notify }) {
                 it.
               </Empty>
             )}
-          {groups.map((group, index) => (
-            <section
-              className="category-section"
-              key={group.id}
-              aria-label={`${group.name} bookmarks`}
-            >
-              <div className="category-heading">
-                <span className="category-number">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <h3>{group.name}</h3>
-                <span className="count">{group.bookmarks.length}</span>
-                <div className="heading-rule" />
-              </div>
-              {!group.bookmarks.length ? (
-                <p className="category-empty">
-                  No visible bookmarks here yet. Add one or choose “Show
-                  hidden”.
-                </p>
-              ) : (
-                <div className="bookmark-grid">
-                  {group.bookmarks.map((bookmark) => (
-                    <article
-                      className={`bookmark-card ${bookmark.hidden ? "is-hidden" : ""}`}
-                      key={bookmark.id}
-                    >
-                      <a className="bookmark-link" href={safeURL(bookmark.url)}>
-                        <span className="site-icon">
-                          {(bookmark.title || "?")[0].toUpperCase()}
-                        </span>
-                        <span className="bookmark-text">
-                          <strong>{bookmark.title}</strong>
-                          <small>{hostname(bookmark.url)}</small>
-                        </span>
-                        <ArrowUpRight size={17} className="link-arrow" />
-                      </a>
-                      <div className="bookmark-bottom">
-                        {bookmark.hidden ? (
-                          <span className="hidden-label">
-                            <EyeOff size={12} />
-                            Hidden
+          <div className="category-columns">
+            {groups.map((group) => (
+              <section
+                className="category-section"
+                key={group.id}
+                aria-label={`${group.name} bookmarks`}
+              >
+                <div className="category-heading">
+                  <h2>{group.name}</h2>
+                  <span className="count">{group.bookmarks.length}</span>
+                </div>
+                {!group.bookmarks.length ? (
+                  <p className="category-empty">No visible bookmarks.</p>
+                ) : (
+                  <ul
+                    className="bookmark-list"
+                    aria-label={`${group.name} links`}
+                  >
+                    {group.bookmarks.map((bookmark) => (
+                      <li
+                        className={`bookmark-row ${bookmark.hidden ? "is-hidden" : ""}`}
+                        key={bookmark.id}
+                      >
+                        <a
+                          className="bookmark-link"
+                          href={safeURL(bookmark.url)}
+                        >
+                          <span className="bookmark-text">
+                            <strong>{bookmark.title}</strong>
+                            <span className="bookmark-meta">
+                              {hostname(bookmark.url)}
+                              {bookmark.hidden && (
+                                <span className="hidden-label">
+                                  <EyeOff size={12} />
+                                  Hidden
+                                </span>
+                              )}
+                            </span>
                           </span>
-                        ) : (
-                          <span className="bookmark-caption">SAVED LINK</span>
-                        )}
+                        </a>
                         <div className="row-actions">
                           <button
                             className="icon-button"
                             aria-label={`Move ${bookmark.title} up`}
                             disabled={
-                              busy ||
-                              group.bookmarks[0]?.id === bookmark.id
+                              busy || group.bookmarks[0]?.id === bookmark.id
                             }
                             onClick={() => move(bookmark, -1)}
                           >
@@ -378,8 +341,7 @@ export default function Bookmarks({ notify }) {
                             className="icon-button"
                             aria-label={`Move ${bookmark.title} down`}
                             disabled={
-                              busy ||
-                              group.bookmarks.at(-1)?.id === bookmark.id
+                              busy || group.bookmarks.at(-1)?.id === bookmark.id
                             }
                             onClick={() => move(bookmark, 1)}
                           >
@@ -405,13 +367,13 @@ export default function Bookmarks({ notify }) {
                             <Trash2 size={14} />
                           </button>
                         </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
           {!!bookmarks.data.length && !groups.length && (
             <Empty icon={EyeOff} title="A little quiet here">
               Your bookmarks are hidden. Enable “Show hidden” to manage them.
@@ -419,12 +381,9 @@ export default function Bookmarks({ notify }) {
           )}
         </>
       )}
-      <div className="small-note">
-        <Bookmark size={14} />
-        <span>
-          Your links, your categories. Hidden links stay out of the way.
-        </span>
-      </div>
+      {modal?.type === "csv" && (
+        <BookmarkCSV onClose={() => setModal(null)} notify={notify} />
+      )}
       {modal?.type === "bookmark" && (
         <BookmarkForm
           bookmark={modal.bookmark}

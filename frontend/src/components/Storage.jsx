@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowDownToLine, File, Files, Image, Upload, X } from "lucide-react";
+import { ArrowDownToLine, File, Files, Upload, X } from "lucide-react";
 import { api, dateTime, fileSize, useResource } from "../api";
 import {
   Button,
@@ -75,11 +75,7 @@ export default function Storage({ notify }) {
   }
   return (
     <>
-      <SectionHeader
-        eyebrow="A HANDY PLACE TO PUT THINGS"
-        title="Files, within reach."
-        description="Upload, share, and pick up where you left off."
-      >
+      <SectionHeader title="Storage">
         <Refresh loading={files.loading} onClick={files.refresh} />
       </SectionHeader>
       <section className="upload-panel panel">
@@ -271,10 +267,6 @@ export default function Storage({ notify }) {
             </table>
           </div>
         )}
-        <p className="fine-print">
-          Previews, range requests, and cache revalidations count separately. A
-          recorded response is not proof of a complete download.
-        </p>
       </section>
     </>
   );

@@ -3,19 +3,25 @@
 A personal browser homepage for your favorite links, quick notes, shared files,
 reading list, and on-call calendar. A quiet, responsive interface with a clear
 separation between a Go API and an independently built Vite/React frontend.
+The GUI uses functional section headings, compact bookmark lists, and a single
+Notify form without the introductory bookmark banner or sidebar/footer slogans.
 
 ## Features
 
 - **Bookmarks:** named links grouped by category. Each bookmark belongs to zero
   or one category; unassigned links appear under Uncategorized. Create categories,
   add/edit/delete links, reorder them within a category, and hide them from the
-  normal homepage. “Show hidden” lets you manage hidden links. No tags, bookmark
-  search, or fixed three-column layout.
+  normal homepage. Compact category columns sit side by side where space allows,
+  with bookmarks listed vertically inside each column and columns wrapping on
+  smaller screens. “Show hidden” lets you manage hidden links. No tags or bookmark
+  search.
 - **Alfred:** `GET /api/bookmarks/alfred` returns Alfred workflow `items` with
   the bookmark name as `title` and URL as `arg`. `?include_hidden=true` includes
-  hidden links. A separately stored CSV integration remains available through the
-  API, but is deliberately not another bookmark-organizing concept in the GUI.
-- **Notify:** private/work email destinations, attachments through picker or
+  hidden links. **Edit CSV** in the Bookmarks toolbar edits the complete additional
+  Alfred-only CSV in a wide, plain-text dialog. It loads the current contents on
+  opening, retains edits after save errors, and does not change category bookmarks.
+  Saving an empty editor clears the CSV; Cancel discards unsaved edits.
+- **Notify:** a single-panel form with private/work email destinations, attachments through picker or
   drag/drop, duplicate detection, 10 MiB per-file limit, and asynchronous delivery.
   Failed requests retain the draft and attachments; accepted requests clear them.
   Drafts also survive switching dashboard sections while the page remains open.

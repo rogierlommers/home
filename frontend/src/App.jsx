@@ -80,7 +80,6 @@ export default function App() {
             home<span className="brand-period">.</span>
           </span>
         </a>
-        <p className="sidebar-caption">YOUR PERSONAL CORNER</p>
         <nav aria-label="Main navigation">
           {pages.map(({ id, name, icon: Icon }) => (
             <button
@@ -95,20 +94,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-drawing" aria-hidden="true">
-            ✳
-          </div>
-          <p>
-            A place for your
-            <br />
-            <strong>everyday things.</strong>
-          </p>
-          <div className="sidebar-meta">
-            <span className="status-dot" />
-            Just for you
-          </div>
-        </div>
       </aside>
       <div className="main-shell">
         <header className="topbar">
@@ -135,7 +120,6 @@ export default function App() {
           )}
         </main>
         <footer className="footer">
-          <span>Made for your everyday.</span>
           <span>
             home <span aria-hidden="true">·</span>{" "}
             <a href="/docs/index.html">API reference</a>
