@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -120,6 +121,62 @@ func TestStorageDownloadHistoryAndTrustedProxies(t *testing.T) {
 func TestNewHTTPServerRejectsInvalidTrustedProxies(t *testing.T) {
 	if _, err := NewHTTPServer(config.Config{TrustedProxies: []string{"not-an-ip"}}, "test"); err == nil {
 		t.Fatal("invalid trusted proxies should fail before starting workers")
+	}
+}
+
+func TestStorageDownloadExclusionsUseResolvedClientIP(t *testing.T) {
+	_, network, err := net.ParseCIDR("192.168.1.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name      string
+		peer      string
+		forwarded string
+		wantIP    string
+	}{
+		{"direct internal", "192.168.1.42:4321", "", ""},
+		{"direct external", "203.0.113.9:4321", "", "203.0.113.9"},
+		{"trusted proxy internal client", "192.0.2.10:4321", "192.168.1.42", ""},
+		{"trusted proxy external client", "192.0.2.10:4321", "203.0.113.9", "203.0.113.9"},
+		{"untrusted spoofed internal client", "203.0.113.9:4321", "192.168.1.42", "203.0.113.9"},
+		{"spoofed leftmost internal client", "192.0.2.10:4321", "192.168.1.42, 203.0.113.9", "203.0.113.9"},
+		{"untrusted spoofed external client", "192.168.1.1:4321", "203.0.113.9", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			ctx, err := NewHTTPServer(config.Config{
+				SQLitePath: filepath.Join(dir, "home.db"), StorageUploadDir: dir,
+				TrustedProxies:               []string{"192.0.2.10"},
+				StorageDownloadExcludedCIDRs: []net.IPNet{*network},
+			}, "test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(ctx.Service.Close)
+			if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("hello"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/api/storage/files/note.txt", nil)
+			req.RemoteAddr = test.peer
+			req.Header.Set("X-Forwarded-For", test.forwarded)
+			rec := httptest.NewRecorder()
+			ctx.Server.Handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || rec.Body.String() != "hello" {
+				t.Fatalf("download = %d %q", rec.Code, rec.Body.String())
+			}
+			downloads, _, err := ctx.Service.StorageDownloads(req.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.wantIP == "" {
+				if len(downloads) != 0 {
+					t.Fatalf("excluded download recorded: %v", downloads)
+				}
+			} else if len(downloads) != 1 || downloads[0].ClientIP != test.wantIP {
+				t.Fatalf("downloads = %v, want client IP %s", downloads, test.wantIP)
+			}
+		})
 	}
 }
 

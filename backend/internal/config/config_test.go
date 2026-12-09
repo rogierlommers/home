@@ -14,6 +14,7 @@ var configEnvKeys = []string{
 	"API_TOKEN",
 	"TRUSTED_PROXIES",
 	"STORAGE_DOWNLOAD_HISTORY_LIMIT",
+	"STORAGE_DOWNLOAD_EXCLUDED_CIDRS",
 	"STORAGE_UPLOAD_DIR",
 	"STORAGE_MAX_UPLOAD_MB",
 	"STORAGE_CLEANUP_DAYS",
@@ -53,6 +54,9 @@ func TestLoadDefaults(t *testing.T) {
 		if cfg.StorageDownloadHistoryLimit != 1000 || len(cfg.TrustedProxies) != 0 {
 			t.Fatalf("download/proxy defaults = (%d, %v)", cfg.StorageDownloadHistoryLimit, cfg.TrustedProxies)
 		}
+		if len(cfg.StorageDownloadExcludedCIDRs) != 0 {
+			t.Fatalf("default excluded CIDRs = %v, want none", cfg.StorageDownloadExcludedCIDRs)
+		}
 		if cfg.ReadingListCleanupDays != 30 {
 			t.Fatalf("ReadingListCleanupDays = %d, want %d", cfg.ReadingListCleanupDays, 30)
 		}
@@ -79,6 +83,7 @@ func TestLoadParsesOverrides(t *testing.T) {
 		"API_TOKEN":                            "  test-external-token  ",
 		"TRUSTED_PROXIES":                      " 192.0.2.10, 2001:db8::/64 ",
 		"STORAGE_DOWNLOAD_HISTORY_LIMIT":       "25",
+		"STORAGE_DOWNLOAD_EXCLUDED_CIDRS":      " 192.168.1.42/24, fd00::/8 ",
 		"STORAGE_UPLOAD_DIR":                   "/tmp/uploads",
 		"STORAGE_MAX_UPLOAD_MB":                "256",
 		"STORAGE_CLEANUP_DAYS":                 "14",
@@ -117,6 +122,9 @@ func TestLoadParsesOverrides(t *testing.T) {
 		}
 		if cfg.StorageUploadDir != "/tmp/uploads" {
 			t.Fatalf("StorageUploadDir = %q, want %q", cfg.StorageUploadDir, "/tmp/uploads")
+		}
+		if len(cfg.StorageDownloadExcludedCIDRs) != 2 || cfg.StorageDownloadExcludedCIDRs[0].String() != "192.168.1.0/24" || cfg.StorageDownloadExcludedCIDRs[1].String() != "fd00::/8" {
+			t.Fatalf("excluded CIDRs = %v", cfg.StorageDownloadExcludedCIDRs)
 		}
 		if cfg.StorageMaxUploadMB != 256 {
 			t.Fatalf("StorageMaxUploadMB = %d, want %d", cfg.StorageMaxUploadMB, 256)
@@ -185,6 +193,10 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{name: "invalid trusted proxy", env: map[string]string{"TRUSTED_PROXIES": "caddy.example.com"}},
 		{name: "invalid trusted CIDR", env: map[string]string{"TRUSTED_PROXIES": "192.0.2.0/99"}},
 		{name: "empty trusted proxy entry", env: map[string]string{"TRUSTED_PROXIES": "192.0.2.10,"}},
+		{name: "invalid excluded CIDR", env: map[string]string{"STORAGE_DOWNLOAD_EXCLUDED_CIDRS": "192.168.1.0/33"}},
+		{name: "bare excluded IP", env: map[string]string{"STORAGE_DOWNLOAD_EXCLUDED_CIDRS": "192.168.1.1"}},
+		{name: "invalid excluded IPv6 CIDR", env: map[string]string{"STORAGE_DOWNLOAD_EXCLUDED_CIDRS": "fd00::/129"}},
+		{name: "empty excluded CIDR entry", env: map[string]string{"STORAGE_DOWNLOAD_EXCLUDED_CIDRS": "192.168.1.0/24,"}},
 		{name: "invalid incident notification time", env: map[string]string{"INCIDENT_MANAGER_ICAL_URL": "https://example.com/duty.ics", "INCIDENT_MANAGER_NOTIFICATION_EMAILS": "work@example.com", "INCIDENT_MANAGER_NOTIFICATION_TIME": "25:00"}},
 		{name: "missing incident recipient", env: map[string]string{"INCIDENT_MANAGER_ICAL_URL": "https://example.com/duty.ics"}},
 		{name: "invalid incident feed URL", env: map[string]string{"INCIDENT_MANAGER_ICAL_URL": "file:///tmp/duty.ics", "INCIDENT_MANAGER_NOTIFICATION_EMAILS": "work@example.com"}},

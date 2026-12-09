@@ -201,11 +201,23 @@ receipt. File and history responses use `no-store`; older cache hits that never
 reach the server cannot be tracked. Pruning live history does not remove backups.
 Download metadata is sensitive: keep history and the SQLite file private.
 
+`STORAGE_DOWNLOAD_EXCLUDED_CIDRS` optionally excludes new download history entries
+whose resolved client IP belongs to a configured network. Set it to
+`192.168.1.0/24` to omit that home subnet, or supply comma-separated IPv4/IPv6
+CIDRs (for example `192.168.1.0/24,fd00::/8`). Empty/unset excludes nothing;
+invalid CIDRs or empty entries in a nonempty list fail startup. Downloads and
+existing history are unchanged, and excluded requests do not prune history.
+Apply configuration changes by restarting the app (recreate the container when
+changing its environment). This setting does not suppress HTTP access logs.
+
 Set `TRUSTED_PROXIES` to comma-separated ingress peer IPs/CIDRs **as home sees
 them**, not the auth server's address. Empty trusts no forwarded headers; invalid
 entries fail initialization. Only `X-Forwarded-For` from trusted peers informs
 download/log client IPs, walking from the rightmost peer to the first untrusted
 address. Avoid shared/broad NAT subnets. Verify each hop if a CDN precedes Caddy.
+Download exclusions use this same resolved IP: if NAT or a proxy masks an external
+client with an excluded address, its download history is also skipped. Exclusions
+do not grant trust to proxies or inspect untrusted forwarded headers.
 
 ## Reading list
 

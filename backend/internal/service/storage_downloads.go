@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"net"
 	"time"
 	"unicode/utf8"
 
@@ -18,6 +19,14 @@ type StorageDownload struct {
 }
 
 func (s *Service) RecordStorageDownload(ctx context.Context, download StorageDownload) error {
+	// Match the resolved client IP, never an unvalidated forwarding header.
+	if ip := net.ParseIP(download.ClientIP); ip != nil {
+		for _, network := range s.cfg.StorageDownloadExcludedCIDRs {
+			if network.Contains(ip) {
+				return nil
+			}
+		}
+	}
 	// Request headers are untrusted; bound retained user-agent data per entry.
 	const maxUserAgentBytes = 1024
 	if len(download.UserAgent) > maxUserAgentBytes {

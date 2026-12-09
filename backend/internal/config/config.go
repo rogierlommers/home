@@ -20,29 +20,30 @@ const (
 
 // Config contains runtime settings sourced from environment variables.
 type Config struct {
-	HostPort                    string
-	ShutdownTimeout             time.Duration
-	ReadHeaderTimeout           time.Duration
-	EnableAccessLogs            bool
-	LogLevel                    string
-	SQLitePath                  string
-	APIToken                    string
-	TrustedProxies              []string
-	StorageUploadDir            string
-	StorageMaxUploadMB          int64
-	StorageCleanupDays          int
-	StorageDownloadHistoryLimit int
-	ReadingListCleanupDays      int
-	SMTPHost                    string
-	SMTPPort                    int
-	SMTPUsername                string
-	SMTPPassword                string
-	SMTPFrom                    string
-	MailerEmailPrivate          string
-	MailerEmailWork             string
-	IncidentManagerICALURL      string
-	IncidentManagerNotifyAt     string
-	IncidentManagerEmails       []string
+	HostPort                     string
+	ShutdownTimeout              time.Duration
+	ReadHeaderTimeout            time.Duration
+	EnableAccessLogs             bool
+	LogLevel                     string
+	SQLitePath                   string
+	APIToken                     string
+	TrustedProxies               []string
+	StorageUploadDir             string
+	StorageMaxUploadMB           int64
+	StorageCleanupDays           int
+	StorageDownloadHistoryLimit  int
+	StorageDownloadExcludedCIDRs []net.IPNet
+	ReadingListCleanupDays       int
+	SMTPHost                     string
+	SMTPPort                     int
+	SMTPUsername                 string
+	SMTPPassword                 string
+	SMTPFrom                     string
+	MailerEmailPrivate           string
+	MailerEmailWork              string
+	IncidentManagerICALURL       string
+	IncidentManagerNotifyAt      string
+	IncidentManagerEmails        []string
 }
 
 // Load reads runtime configuration from environment variables with defaults.
@@ -134,6 +135,16 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("invalid STORAGE_DOWNLOAD_HISTORY_LIMIT value %q: expected a positive integer", raw)
 		}
 		cfg.StorageDownloadHistoryLimit = limit
+	}
+	if raw := strings.TrimSpace(os.Getenv("STORAGE_DOWNLOAD_EXCLUDED_CIDRS")); raw != "" {
+		for _, value := range strings.Split(raw, ",") {
+			cidr := strings.TrimSpace(value)
+			_, network, err := net.ParseCIDR(cidr)
+			if err != nil {
+				return Config{}, fmt.Errorf("invalid STORAGE_DOWNLOAD_EXCLUDED_CIDRS entry %q: expected CIDR", cidr)
+			}
+			cfg.StorageDownloadExcludedCIDRs = append(cfg.StorageDownloadExcludedCIDRs, *network)
+		}
 	}
 
 	if rawPort := os.Getenv("SMTP_PORT"); rawPort != "" {

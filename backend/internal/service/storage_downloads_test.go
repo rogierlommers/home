@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -62,6 +63,54 @@ func TestStorageDownloadsRetentionAndSnapshot(t *testing.T) {
 	}
 	if other, _ := downloadSnapshot(t, downloadTestService(t, 0)); len(other) != 0 {
 		t.Fatal("history leaked between databases")
+	}
+}
+
+func TestStorageDownloadExcludedCIDRs(t *testing.T) {
+	var networks []net.IPNet
+	for _, cidr := range []string{"192.168.1.0/24", "fd00::/8"} {
+		_, network, err := net.ParseCIDR(cidr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		networks = append(networks, *network)
+	}
+	for _, test := range []struct {
+		ip       string
+		excluded bool
+	}{
+		{"192.168.1.1", true},
+		{"192.168.1.42", true},
+		{"192.168.1.0", true},
+		{"192.168.1.255", true},
+		{"::ffff:192.168.1.42", true},
+		{"fd12::42", true},
+		{"192.168.0.255", false},
+		{"192.168.2.0", false},
+		{"203.0.113.9", false},
+		{"2001:db8::42", false},
+		{"", false},
+		{"invalid", false},
+	} {
+		t.Run(test.ip, func(t *testing.T) {
+			svc := downloadTestService(t, 1)
+			// An existing entry in an excluded subnet must remain, without pruning.
+			if err := svc.RecordStorageDownload(context.Background(), StorageDownload{Filename: "existing.txt", ClientIP: "192.168.1.1"}); err != nil {
+				t.Fatal(err)
+			}
+			svc.cfg.StorageDownloadExcludedCIDRs = networks
+			if err := svc.RecordStorageDownload(context.Background(), StorageDownload{Filename: "new.txt", ClientIP: test.ip}); err != nil {
+				t.Fatal(err)
+			}
+			wantFilename := "new.txt"
+			if test.excluded {
+				wantFilename = "existing.txt"
+			}
+			entries, _ := downloadSnapshot(t, svc)
+			if len(entries) != 1 || entries[0].Filename != wantFilename {
+				t.Fatalf("history = %v, want only %s", entries, wantFilename)
+			}
+		})
 	}
 }
 
