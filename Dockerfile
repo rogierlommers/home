@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24-alpine AS frontend-base
+FROM node:26-alpine AS frontend-base
 WORKDIR /src/frontend
 COPY frontend/package*.json ./
 RUN npm ci
@@ -15,7 +15,7 @@ RUN apk add --no-cache chromium
 ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 CMD ["npm", "run", "test:browser"]
 
-FROM golang:1.26.2-alpine AS backend-base
+FROM golang:1.27.0-alpine AS backend-base
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
@@ -29,7 +29,7 @@ RUN apk add --no-cache gcc musl-dev && go test -race ./...
 FROM backend-test AS backend-build
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.appBuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" -o /out/home ./cmd/home
 
-FROM alpine:3.23 AS runtime
+FROM alpine:3.25 AS runtime
 RUN apk add --no-cache ca-certificates tzdata && \
     addgroup -g 10001 -S app && adduser -u 10001 -S -G app app && \
     mkdir -p /data/uploads && chown -R app:app /data
