@@ -1,6 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
+    assignees: [rogierlommers]
     directory: /backend
     schedule:
       interval: weekly
@@ -13,6 +14,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: npm
+    assignees: [rogierlommers]
     directory: /frontend
     schedule:
       interval: weekly
@@ -25,6 +27,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker
+    assignees: [rogierlommers]
     directory: /
     schedule:
       interval: weekly
@@ -37,6 +40,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
+    assignees: [rogierlommers]
     directory: /
     schedule:
       interval: weekly
