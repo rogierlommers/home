@@ -226,47 +226,7 @@ access to `rogierlommers/home`. The token should be a Docker Hub access token, n
 an account password. Pull-request code never runs in a secret-bearing deployment
 job; the workflow uses `pull_request`, not `pull_request_target`.
 
-### Optional production deployment
-
-Deployment is **disabled by default**. Once publishing and the remote service are
-configured, set these GitHub Actions repository variables:
-
-| Variable | Value |
-| --- | --- |
-| `DEPLOY_ENABLED` | Repository variable `true` to enable deployment on pushes to `main` |
-| `DEPLOY_HOST` | Tailscale DNS name or IPv4 address of the production host |
-| `DEPLOY_DIRECTORY` | Absolute remote directory containing its Compose configuration, e.g. `/srv/local` |
-
-The host name and remote directory must contain no spaces or shell metacharacters.
-The `DEPLOY_ENABLED` gate must be a **repository variable** so it is available
-before the deployment job enters the `production` environment. Configure that
-environment's required reviewers/branch restrictions if you want deployment approval.
-
-Add secrets `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `SSH_USER`, `SSH_PRIVATE_KEY`,
-and `SSH_KNOWN_HOSTS` at repository level or in `production`. The Tailscale OAuth
-client needs permission to use `tag:ci` and reach the host's SSH port. The SSH
-account needs permission to run Docker Compose and pull the image. Private Docker
-Hub repositories also require registry credentials on that host.
-
-`SSH_KNOWN_HOSTS` must contain the host's verified OpenSSH host-key entry for the
-exact configured `DEPLOY_HOST`. Obtain and verify it through a trusted channel;
-do not accept an unverified key discovered during the deployment itself. Host-key
-checking stays enabled. Temporary SSH credentials are removed even on failure;
-the Tailscale action manages its ephemeral runner connection and cleanup.
-
-The remote Compose service must be named `home` and use
-`image: ${HOME_IMAGE:-home:local}`, as this repository's `compose.yaml` does. The
-workflow verifies image interpolation, pulls the immutable SHA tag from that
-tested commit, and recreates only `home` using `--no-deps --no-build --wait`.
-It does not kill other services, prune Docker data, copy configuration/secrets to
-the server, or delete volumes. Compose waiting checks container running/health
-state; it is not proof of live SMTP or calendar-provider delivery.
-
-Keep production configuration, networking, data volumes, and backups on the host.
-There is no automatic rollback: restore the previous image/configuration and a
-compatible database backup when necessary. To manually run an already-published
-image, set `HOME_IMAGE=rogierlommers/home:latest` in `.env`, then use
-`docker compose pull home` and `docker compose up -d --no-build home`.
+## Dependabot / automatic updates
 
 [Dependabot](.github/dependabot.yml) checks Go, npm, Docker, and GitHub Actions
 weekly, grouped by ecosystem, using the correct backend/frontend directories.
