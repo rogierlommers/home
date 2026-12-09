@@ -85,6 +85,25 @@ func (m *MemoryStore) ListCategories(_ context.Context) ([]Category, error) {
 	return out, nil
 }
 
+func (m *MemoryStore) DeleteCategory(ctx context.Context, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, exists := m.categories[id]; !exists {
+		return ErrCategoryNotFound
+	}
+	for bid, bookmark := range m.bookmarks {
+		if bookmark.CategoryID == id {
+			bookmark.CategoryID = 0
+			m.bookmarks[bid] = bookmark
+		}
+	}
+	delete(m.categories, id)
+	return nil
+}
+
 func (m *MemoryStore) CreateBookmark(_ context.Context, b Bookmark) (Bookmark, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

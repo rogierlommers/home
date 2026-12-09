@@ -80,6 +80,7 @@ Preserve Authorization, public Host, Origin, and forwarded HTTPS scheme headers.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET, POST | `/api/categories` | List/create categories (`{"name":"Personal"}`) |
+| DELETE | `/api/categories/{id}` | Delete a category and move its bookmarks to Uncategorized |
 | GET, POST | `/api/bookmarks` | List/create bookmarks |
 | PATCH, DELETE | `/api/bookmarks/{id}` | Edit/delete a bookmark |
 | PATCH | `/api/bookmarks/{id}/hidden` | Set `{"hidden":true}` |
@@ -96,11 +97,36 @@ does so to retain that flag. Tags are not part of the bookmark model or response
 Names/categories/URLs are trimmed; duplicate URLs and category names are rejected
 case-insensitively. IDs, position, hidden, and creation time are returned.
 
+Category deletion uses one transaction to set `category_id` to SQL `NULL` for all
+its bookmarks, including hidden records, and then remove the category. The API
+returns those unassigned bookmarks with `category_id: 0`. All other bookmark
+fields, other categories, and additional CSV data are unchanged. No migration is
+needed because the existing bookmark category foreign key is already nullable.
+Success returns `204` with no body; invalid/nonpositive IDs return `400`, missing
+categories return `404`, and store failures return `500`. If either database step
+fails, neither unassignment nor deletion is committed. The GUI confirms before
+deleting, keeps errors in the dialog, and refreshes bookmarks/categories after
+success. This route remains behind the VoidAuth-protected ingress; there is no
+external-token category-delete endpoint. Deploy the updated backend with the new
+frontend; older backends do not register this DELETE route.
+
 Normal listing and Alfred exclude hidden links. Both accept
 `?include_hidden=true`; hidden is a presentation flag, not authorization.
 The dashboard uses that option for management and filters hidden entries from
 normal display. Reorder payloads include all bookmarks exactly once, including
 hidden entries; writes are transactional.
+The GUI sends this full payload when a bookmark is dropped within its category.
+It moves the visible category's IDs through only their own slots in the complete
+order, preserving the placement of other categories and hidden-but-not-shown
+links. Showing hidden links allows them to be dragged too. Uncategorized supports
+the same reordering. Pointer/touch handles and keyboard sorting share this path;
+cross-category/outside drops and Escape cancellations do not write. Order changes
+are displayed optimistically and reconciled after saving; rejected/unconfirmed
+saves discard the preview and reload server state. A confirmed save with a failed
+refresh retains its preview until a successful refresh supplies canonical data.
+The API still assigns dense numeric positions, so preserving a global slot does
+not promise that an old numeric position with gaps stays unchanged. Bookmark
+names, URLs, categories, and hidden flags are not rewritten by a reorder.
 
 Example:
 

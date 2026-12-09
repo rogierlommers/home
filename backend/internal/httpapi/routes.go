@@ -43,6 +43,7 @@ func Register(router gin.IRouter, svc *service.Service, cfg config.Config) {
 
 	api.GET("/categories", h.listCategories)
 	api.POST("/categories", h.createCategory)
+	api.DELETE("/categories/:id", h.deleteCategory)
 
 	api.GET("/bookmarks", h.listBookmarks)
 	api.GET("/bookmark-csv", h.getBookmarkCSV)

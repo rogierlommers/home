@@ -19,14 +19,19 @@ export function Button({
     </button>
   );
 }
-export function Refresh({ loading, onClick, children = "Refresh" }) {
+export function Refresh({
+  loading,
+  onClick,
+  children = "Refresh",
+  disabled = false,
+}) {
   return (
     <Button
       className="quiet"
       icon={RefreshCw}
       busy={loading}
       onClick={onClick}
-      disabled={loading}
+      disabled={loading || disabled}
     >
       {children}
     </Button>

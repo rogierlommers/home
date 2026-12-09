@@ -561,6 +561,34 @@ paths:
       summary: Create a category
       tags:
       - bookmarks
+  /api/categories/{id}:
+    delete:
+      description: Atomically unassigns visible and hidden bookmarks without changing
+        their contents, hidden flags, or order. Requires the VoidAuth-protected ingress.
+      parameters:
+      - description: Category ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Category deleted; bookmarks retained as Uncategorized
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Delete a category and move its bookmarks to Uncategorized
+      tags:
+      - bookmarks
   /api/external/bookmarks:
     get:
       parameters:

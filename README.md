@@ -10,11 +10,23 @@ Notify form without the introductory bookmark banner or sidebar/footer slogans.
 
 - **Bookmarks:** named links grouped by category. Each bookmark belongs to zero
   or one category; unassigned links appear under Uncategorized. Create categories,
-  add/edit/delete links, reorder them within a category, and hide them from the
+  add/edit/delete links, delete categories, reorder links within a category, and hide them from the
   normal homepage. Compact category columns sit side by side where space allows,
   with bookmarks listed vertically inside each column and columns wrapping on
-  smaller screens. “Show hidden” lets you manage hidden links. No tags or bookmark
+  smaller screens. Rows show bookmark names only, not URLs. Use the grip handle
+  for mouse/touch drag-and-drop within a category; keyboard users can pick up with
+  Space or Enter, move with arrow keys, drop with Space or Enter, or cancel with
+  Escape. The former up/down buttons are removed. URLs remain available when
+  editing and as link destinations. “Show hidden” lets you manage hidden links. No tags or bookmark
   search.
+  The trash icon beside each category count opens a confirmation. Deleting the
+  category moves all its bookmarks, including hidden links, to Uncategorized;
+  their names, URLs, IDs, hidden flags, creation times, and order are preserved.
+  The synthetic Uncategorized column has no category-delete button.
+  Reordering saves through the existing API, preserves hidden flags, and keeps
+  other categories and hidden-but-not-shown links in their existing global slots.
+  Cross-category drops cancel rather than changing assignments; use Edit to change
+  a category. Failed saves reconcile with the server and show an error.
 - **Alfred:** `GET /api/bookmarks/alfred` returns Alfred workflow `items` with
   the bookmark name as `title` and URL as `arg`. `?include_hidden=true` includes
   hidden links. **Edit CSV** in the Bookmarks toolbar edits the complete additional

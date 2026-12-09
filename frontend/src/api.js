@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export async function api(path, options = {}) {
+export async function api(path, options = {}, expectedStatus) {
   const response = await fetch(path, {
     cache: "no-store",
     credentials: "same-origin",
@@ -10,7 +10,10 @@ export async function api(path, options = {}) {
     .get("content-type")
     ?.includes("application/json");
   const body = json ? await response.json() : null;
-  if (!response.ok)
+  if (
+    !response.ok ||
+    (expectedStatus !== undefined && response.status !== expectedStatus)
+  )
     throw new Error(
       body?.error || `Request failed (${response.status}). Please try again.`,
     );
@@ -25,7 +28,7 @@ export function write(path, method, data) {
   });
 }
 
-export function useResource(path, initialValue) {
+export function useResource(path, initialValue, validate) {
   const [data, setData] = useState(initialValue);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -38,6 +41,8 @@ export function useResource(path, initialValue) {
     setError("");
     try {
       const value = await api(path, { signal: current.signal });
+      if (validate && !validate(value))
+        throw new Error("Invalid response. Please refresh and try again.");
       if (!current.signal.aborted) setData(value);
       return true;
     } catch (error) {
@@ -46,7 +51,7 @@ export function useResource(path, initialValue) {
     } finally {
       if (!current.signal.aborted) setLoading(false);
     }
-  }, [path]);
+  }, [path, validate]);
   useEffect(() => {
     refresh();
     return () => controller.current?.abort();

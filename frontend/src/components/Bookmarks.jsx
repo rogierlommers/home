@@ -1,18 +1,35 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  pointerWithin,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import {
   Bookmark,
   EyeOff,
   FilePenLine,
   FolderPlus,
-  Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
-import { api, hostname, safeURL, useResource, write } from "../api";
+import { api, useResource, write } from "../api";
 import { Button, Empty, ErrorMessage, Loading, Modal, Refresh } from "./UI";
 import BookmarkCSV from "./BookmarkCSV";
+import SortableBookmark from "./SortableBookmark";
+import { reorderBookmarkIds } from "./bookmark-order";
+
+function categoryCollision(args) {
+  return args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
+}
 
 export function groupBookmarks(categories, bookmarks, includeHidden) {
   const visible = bookmarks.filter(
@@ -138,14 +155,54 @@ function BookmarkForm({ bookmark, categories, onClose, onSaved }) {
 }
 
 export default function Bookmarks({ notify }) {
-  const bookmarks = useResource("/api/bookmarks?include_hidden=true", []);
-  const categories = useResource("/api/categories", []);
+  const bookmarks = useResource(
+    "/api/bookmarks?include_hidden=true",
+    [],
+    Array.isArray,
+  );
+  const categories = useResource("/api/categories", [], Array.isArray);
   const [showHidden, setShowHidden] = useState(false);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [categoryError, setCategoryError] = useState("");
-  const groups = groupBookmarks(categories.data, bookmarks.data, showHidden);
+  const [dragging, setDragging] = useState(false);
+  const [previewIds, setPreviewIds] = useState(null);
+  const [focusId, setFocusId] = useState(null);
+  const sorting = useRef(false);
+  const keyboardDrag = useRef(false);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const byId = new Map(
+    bookmarks.data.map((bookmark) => [bookmark.id, bookmark]),
+  );
+  const displayed = previewIds
+    ? previewIds.map((id) => byId.get(id)).filter(Boolean)
+    : bookmarks.data;
+  const groups = groupBookmarks(categories.data, displayed, showHidden);
+  const sortingDisabled =
+    busy ||
+    bookmarks.loading ||
+    categories.loading ||
+    !!bookmarks.error ||
+    !!categories.error ||
+    modal !== null;
+  useEffect(() => {
+    setPreviewIds(null);
+  }, [bookmarks.data]);
+  useEffect(() => {
+    if (!busy && focusId !== null) {
+      const handle = document.querySelector(
+        `[data-bookmark-handle="${CSS.escape(String(focusId))}"]`,
+      );
+      if (handle && !handle.disabled) handle.focus();
+      setFocusId(null);
+    }
+  }, [busy, focusId]);
   const visibleCount = bookmarks.data.filter(
     (bookmark) => !bookmark.hidden,
   ).length;
@@ -187,24 +244,49 @@ export default function Bookmarks({ notify }) {
       setBusy(false);
     }
   }
-  async function move(bookmark, direction) {
-    const group = bookmarks.data.filter(
-      (item) =>
-        item.category_id === bookmark.category_id &&
-        (showHidden || !item.hidden),
+  async function reorder(activeId, overId) {
+    if (sortingDisabled || sorting.current) return;
+    const ids = reorderBookmarkIds(
+      bookmarks.data,
+      activeId,
+      overId,
+      showHidden,
     );
-    const neighbor =
-      group[group.findIndex((item) => item.id === bookmark.id) + direction];
-    if (!neighbor || busy) return;
-    const ids = bookmarks.data.map((item) => item.id);
-    const from = ids.indexOf(bookmark.id),
-      to = ids.indexOf(neighbor.id);
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    if (!ids) return;
+    sorting.current = true;
+    setBusy(true);
+    setError("");
+    setPreviewIds(ids);
+    try {
+      const result = await write("/api/bookmarks/reorder", "PATCH", { ids });
+      if (result?.status !== "updated")
+        throw new Error(
+          "The server did not confirm the bookmark order. Refresh before retrying.",
+        );
+      await bookmarks.refresh();
+      notify("Bookmark order saved.");
+    } catch (error) {
+      setPreviewIds(null);
+      setError(error.message);
+      await bookmarks.refresh();
+    } finally {
+      sorting.current = false;
+      setBusy(false);
+    }
+  }
+  async function removeCategory() {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      await write("/api/bookmarks/reorder", "PATCH", { ids });
-      await bookmarks.refresh();
+      await api(
+        `/api/categories/${modal.category.id}`,
+        { method: "DELETE" },
+        204,
+      );
+      await refresh();
+      setModal(null);
+      notify("Category deleted. Its bookmarks are now Uncategorized.");
     } catch (error) {
       setError(error.message);
     } finally {
@@ -221,6 +303,7 @@ export default function Bookmarks({ notify }) {
           <Button
             icon={FolderPlus}
             className="secondary"
+            disabled={busy || dragging}
             onClick={() => {
               setCategoryError("");
               setModal({ type: "category" });
@@ -231,6 +314,7 @@ export default function Bookmarks({ notify }) {
           <Button
             icon={FilePenLine}
             className="secondary"
+            disabled={busy || dragging}
             onClick={() => setModal({ type: "csv" })}
           >
             Edit CSV
@@ -238,6 +322,7 @@ export default function Bookmarks({ notify }) {
           <Button
             icon={Plus}
             className="primary"
+            disabled={busy || dragging}
             onClick={() => setModal({ type: "bookmark" })}
           >
             Add bookmark
@@ -247,6 +332,7 @@ export default function Bookmarks({ notify }) {
               <input
                 type="checkbox"
                 checked={showHidden}
+                disabled={busy || dragging}
                 onChange={(event) => setShowHidden(event.target.checked)}
               />
               Show hidden
@@ -254,6 +340,7 @@ export default function Bookmarks({ notify }) {
             <Refresh
               loading={bookmarks.loading || categories.loading}
               onClick={refresh}
+              disabled={busy || dragging}
             />
           </div>
         </div>
@@ -296,80 +383,89 @@ export default function Bookmarks({ notify }) {
                 <div className="category-heading">
                   <h2>{group.name}</h2>
                   <span className="count">{group.bookmarks.length}</span>
+                  {group.id !== 0 && (
+                    <button
+                      className="icon-button danger-text"
+                      aria-label={`Delete category ${group.name}`}
+                      title={`Delete category ${group.name}`}
+                      disabled={
+                        busy ||
+                        dragging ||
+                        bookmarks.loading ||
+                        categories.loading ||
+                        !!bookmarks.error ||
+                        !!categories.error
+                      }
+                      onClick={() => {
+                        setError("");
+                        setModal({ type: "delete-category", category: group });
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
                 {!group.bookmarks.length ? (
                   <p className="category-empty">No visible bookmarks.</p>
                 ) : (
-                  <ul
-                    className="bookmark-list"
-                    aria-label={`${group.name} links`}
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={categoryCollision}
+                    onDragStart={(event) => {
+                      keyboardDrag.current =
+                        event.activatorEvent.type === "keydown";
+                      setDragging(true);
+                    }}
+                    onDragCancel={() => setDragging(false)}
+                    onDragEnd={({ active, over }) => {
+                      setDragging(false);
+                      if (keyboardDrag.current) setFocusId(active.id);
+                      if (over) reorder(active.id, over.id);
+                    }}
+                    accessibility={{
+                      screenReaderInstructions: {
+                        draggable:
+                          "To reorder a bookmark, press Space or Enter to pick it up. Use the up and down arrow keys to move within its category. Press Space or Enter to drop, or Escape to cancel.",
+                      },
+                      announcements: {
+                        onDragStart: ({ active }) =>
+                          `Picked up ${group.bookmarks.find((bookmark) => bookmark.id === active.id)?.title || "bookmark"} in ${group.name}.`,
+                        onDragOver: ({ over }) =>
+                          over
+                            ? `Position ${group.bookmarks.findIndex((bookmark) => bookmark.id === over.id) + 1} of ${group.bookmarks.length} in ${group.name}.`
+                            : `Outside ${group.name}. Drop here to cancel.`,
+                        onDragEnd: ({ active, over }) =>
+                          `${over ? "Dropped" : "Canceled reordering"} ${group.bookmarks.find((bookmark) => bookmark.id === active.id)?.title || "bookmark"}.`,
+                        onDragCancel: () => "Reordering canceled.",
+                      },
+                    }}
                   >
-                    {group.bookmarks.map((bookmark) => (
-                      <li
-                        className={`bookmark-row ${bookmark.hidden ? "is-hidden" : ""}`}
-                        key={bookmark.id}
+                    <SortableContext
+                      items={group.bookmarks.map((bookmark) => bookmark.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <ul
+                        className="bookmark-list"
+                        aria-label={`${group.name} links`}
                       >
-                        <a
-                          className="bookmark-link"
-                          href={safeURL(bookmark.url)}
-                        >
-                          <span className="bookmark-text">
-                            <strong>{bookmark.title}</strong>
-                            <span className="bookmark-meta">
-                              {hostname(bookmark.url)}
-                              {bookmark.hidden && (
-                                <span className="hidden-label">
-                                  <EyeOff size={12} />
-                                  Hidden
-                                </span>
-                              )}
-                            </span>
-                          </span>
-                        </a>
-                        <div className="row-actions">
-                          <button
-                            className="icon-button"
-                            aria-label={`Move ${bookmark.title} up`}
-                            disabled={
-                              busy || group.bookmarks[0]?.id === bookmark.id
-                            }
-                            onClick={() => move(bookmark, -1)}
-                          >
-                            <ArrowUp size={13} />
-                          </button>
-                          <button
-                            className="icon-button"
-                            aria-label={`Move ${bookmark.title} down`}
-                            disabled={
-                              busy || group.bookmarks.at(-1)?.id === bookmark.id
-                            }
-                            onClick={() => move(bookmark, 1)}
-                          >
-                            <ArrowDown size={13} />
-                          </button>
-                          <button
-                            className="icon-button"
-                            aria-label={`Edit ${bookmark.title}`}
-                            onClick={() =>
+                        {group.bookmarks.map((bookmark) => (
+                          <SortableBookmark
+                            key={bookmark.id}
+                            bookmark={bookmark}
+                            disabled={sortingDisabled}
+                            dragging={dragging}
+                            onEdit={() =>
                               setModal({ type: "bookmark", bookmark })
                             }
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            className="icon-button danger-text"
-                            aria-label={`Delete ${bookmark.title}`}
-                            onClick={() => {
+                            onDelete={() => {
                               setError("");
                               setModal({ type: "delete", bookmark });
                             }}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                          />
+                        ))}
+                      </ul>
+                    </SortableContext>
+                  </DndContext>
                 )}
               </section>
             ))}
@@ -453,6 +549,42 @@ export default function Bookmarks({ notify }) {
               disabled={busy}
             >
               Delete bookmark
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {modal?.type === "delete-category" && (
+        <Modal
+          title="Delete category?"
+          onClose={() => setModal(null)}
+          busy={busy}
+        >
+          <p>
+            Delete “{modal.category.name}”? All{" "}
+            {
+              bookmarks.data.filter(
+                (bookmark) => bookmark.category_id === modal.category.id,
+              ).length
+            }{" "}
+            bookmarks in this category, including hidden ones, will move to
+            Uncategorized. No bookmarks will be deleted.
+          </p>
+          <ErrorMessage>{error}</ErrorMessage>
+          <div className="form-actions">
+            <Button
+              className="quiet"
+              onClick={() => setModal(null)}
+              disabled={busy}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="danger"
+              onClick={removeCategory}
+              busy={busy}
+              disabled={busy}
+            >
+              Delete category
             </Button>
           </div>
         </Modal>

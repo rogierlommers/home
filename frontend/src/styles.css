@@ -496,6 +496,10 @@ main {
   letter-spacing: 0.1px;
   font-weight: 550;
 }
+.category-heading .icon-button {
+  flex-shrink: 0;
+  color: var(--muted);
+}
 .category-empty {
   font-size: 12px;
   color: #929c93;
@@ -515,7 +519,7 @@ main {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  min-height: 48px;
+  min-height: 40px;
   border-bottom: 1px solid #edf1e9;
 }
 .bookmark-row:last-child {
@@ -546,15 +550,24 @@ main {
   font-weight: 550;
   overflow-wrap: anywhere;
 }
-.bookmark-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 10px;
+.bookmark-drag-handle {
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: grab;
   color: var(--muted);
-  margin-top: 2px;
-  overflow-wrap: anywhere;
+}
+.bookmark-drag-handle:active {
+  cursor: grabbing;
+}
+.bookmark-drag-handle:disabled {
+  cursor: default;
+}
+.bookmark-row.is-dragging {
+  position: relative;
+  z-index: 2;
+  background: var(--soft);
+  box-shadow: 0 3px 10px #214e4318;
+  opacity: 0.75;
 }
 .row-actions {
   display: flex;

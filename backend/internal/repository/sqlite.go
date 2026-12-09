@@ -190,6 +190,35 @@ func (s *SQLiteStore) ListCategories(ctx context.Context) ([]Category, error) {
 	return out, nil
 }
 
+func (s *SQLiteStore) DeleteCategory(ctx context.Context, id int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delete category transaction: %w", err)
+	}
+	defer rollbackTx(tx)
+
+	// The category FK uses ON DELETE RESTRICT. Unassign first, including hidden
+	// bookmarks, without rewriting their other fields or their ordering.
+	if _, err := tx.ExecContext(ctx, `UPDATE bookmarks SET category_id = NULL WHERE category_id = ?`, id); err != nil {
+		return fmt.Errorf("unassign category bookmarks: %w", err)
+	}
+	result, err := tx.ExecContext(ctx, `DELETE FROM categories WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("delete category: %w", err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("deleted category rows affected: %w", err)
+	}
+	if count == 0 {
+		return ErrCategoryNotFound
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delete category transaction: %w", err)
+	}
+	return nil
+}
+
 func (s *SQLiteStore) CreateBookmark(ctx context.Context, b Bookmark) (Bookmark, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
