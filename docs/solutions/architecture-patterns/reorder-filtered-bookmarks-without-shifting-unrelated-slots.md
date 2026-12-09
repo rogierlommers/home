@@ -1,6 +1,7 @@
 ---
 title: Reorder filtered bookmarks without shifting unrelated slots
 date: 2026-12-09
+last_updated: 2026-12-09
 category: architecture-patterns
 module: home bookmark drag and drop
 problem_type: architecture_pattern
@@ -86,6 +87,34 @@ persistence against a disposable Go backend. Drag-test gestures must center the
 category and wait for activation/rendering before release; static off-screen
 coordinates can otherwise cause a canceled synthetic drop rather than test the
 intended operation.
+
+### Synchronize keyboard gestures with drag state
+
+The original keyboard browser test passed locally but failed intermittently in
+CI. Repeating the unchanged test against a disposable production instance
+reproduced the same unchanged-order failure in 3 of 10 runs. The CI trace showed
+a picked-up row still at its original position after the final Space press, with
+no reorder request. `@dnd-kit/core` attaches the keyboard sensor's keydown listener
+with `setTimeout`, so completing the pickup keypress is not a readiness guarantee
+for immediately sent movement/drop keys.
+
+The locally verified test fix waits for `aria-pressed="true"` and the category's live-region
+position after pickup, then for the intended position after the arrow key. Before
+dropping, it registers a response waiter for the reorder PATCH; afterwards it
+checks the response, final order, enabled handle, and restored focus. The cancel
+flow similarly waits for movement and the cancellation announcement before
+checking that no write occurred. These checkpoints distinguish an ignored key
+from a persistence failure without adding retries or longer timeouts.
+
+The drag library omits `aria-pressed` when inactive; it does not render
+`aria-pressed="false"`. Assert that the handle is no longer pressed rather than
+requiring the nonexistent false attribute. Keep the existing exact order and
+no-write assertions, and validate keyboard-test changes with repeated runs as
+well as the complete browser suite.
+
+The corrected test passed 30 consecutive runs, and the full 15-test browser
+suite passed against a separate disposable production instance. The fix remains
+uncommitted; the remote CI run has not been rerun with these changes.
 
 ## Related
 

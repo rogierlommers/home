@@ -198,15 +198,27 @@ test("keyboard sorting restores focus, Escape cancels, and cross-category drops 
     name: `Reorder Three ${suffix}`,
     exact: true,
   });
+  const status = column.getByRole("status");
   await handle.focus();
   await page.keyboard.press("Space");
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await expect(status).toHaveText(`Position 3 of 3 in ${source.category.name}.`);
   await page.keyboard.press("ArrowUp");
+  await expect(status).toHaveText(`Position 2 of 3 in ${source.category.name}.`);
+  const savedOrder = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/bookmarks/reorder") &&
+      response.request().method() === "PATCH",
+  );
   await page.keyboard.press("Space");
+  expect((await savedOrder).ok()).toBe(true);
+  await expect(handle).not.toHaveAttribute("aria-pressed", "true");
   await expect(column.getByRole("link")).toHaveText([
     `One ${suffix}`,
     `Three ${suffix}`,
     `Two ${suffix}`,
   ]);
+  await expect(handle).toBeEnabled();
   await expect(handle).toBeFocused();
   let writes = 0;
   page.on("request", (request) => {
@@ -217,8 +229,13 @@ test("keyboard sorting restores focus, Escape cancels, and cross-category drops 
       writes++;
   });
   await handle.press("Space");
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await expect(status).toHaveText(`Position 2 of 3 in ${source.category.name}.`);
   await page.keyboard.press("ArrowDown");
+  await expect(status).toHaveText(`Position 3 of 3 in ${source.category.name}.`);
   await page.keyboard.press("Escape");
+  await expect(handle).not.toHaveAttribute("aria-pressed", "true");
+  await expect(status).toHaveText("Reordering canceled.");
   await expect(column.getByRole("link")).toHaveText([
     `One ${suffix}`,
     `Three ${suffix}`,
