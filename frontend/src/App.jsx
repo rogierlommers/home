@@ -28,7 +28,7 @@ const pages = [
   },
   {
     id: "incident-manager",
-    name: "Incident manager",
+    name: "Incidents",
     icon: ShieldCheck,
     component: IncidentManager,
   },

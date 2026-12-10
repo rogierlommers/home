@@ -180,7 +180,7 @@ test("storage upload, download history, reading list provenance, and calendar st
     page.getByRole("link", { name: "Save to home" }),
   ).toHaveAttribute("href", /^javascript:/);
   await page
-    .getByRole("button", { name: "Incident manager", exact: true })
+    .getByRole("button", { name: "Incidents", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("not configured");
   await page.route("**/api/incident-manager", (route) =>

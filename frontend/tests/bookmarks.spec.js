@@ -26,10 +26,10 @@ test("navigation and functional page headers omit the removed promotional copy",
     "Notify",
     "Storage",
     "Reading list",
-    "Incident manager",
+    "Incidents",
   ]) {
     await navigation.getByRole("button", { name, exact: true }).click();
-    if (name !== "Incident manager") {
+    if (name !== "Incidents") {
       await expect(
         page.getByRole("heading", {
           name: name === "Bookmarks" ? /^Bookmarks/ : name,
