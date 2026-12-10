@@ -94,8 +94,8 @@ export default function Storage({ notify }) {
             <Upload size={24} />
           </span>
           <div>
-            <h2>A soft landing for your files</h2>
-            <p>Drag files here, or choose them from your device.</p>
+            <h2>A temporary location for your files</h2>
+            <p>Drag files here, or choose them from your device. Then use the public link to send them to others.</p>
           </div>
           <Button
             icon={Upload}
@@ -174,7 +174,6 @@ export default function Storage({ notify }) {
         <h2>
           Stored files <span className="count">{files.data.length}</span>
         </h2>
-        <span className="muted">Ready when you are</span>
       </div>
       <ErrorMessage>{files.error}</ErrorMessage>
       {files.loading && !files.data.length ? (
@@ -219,10 +218,6 @@ export default function Storage({ notify }) {
         <div className="panel-heading">
           <div>
             <h2>Recent downloads</h2>
-            <p className="muted">
-              Recorded file responses, newest first. Times are local to your
-              browser.
-            </p>
           </div>
           <Refresh loading={history.loading} onClick={history.refresh}>
             Refresh downloads

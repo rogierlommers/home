@@ -31,10 +31,11 @@ export default function ReadingList() {
           <BookmarkPlus size={23} />
         </span>
         <div>
-          <h2>A good read, saved in a click.</h2>
+          <h2>A bookmarklet for saving articles.</h2>
           <p>
             Drag this button to your bookmarks bar. On any page, use it to
-            review the address and save it securely.
+            review the address and save it securely. All items will be stored
+            securely in your personal reading list and accessible via an RSS feed.
           </p>
         </div>
         <a
@@ -52,7 +53,6 @@ export default function ReadingList() {
         <h2>
           Your reading list <span className="count">{items.data.length}</span>
         </h2>
-        <span className="muted">No rush. It’ll be here.</span>
       </div>
       <ErrorMessage>{items.error}</ErrorMessage>
       {items.loading && !items.data.length ? (
