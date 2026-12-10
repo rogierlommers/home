@@ -22,6 +22,13 @@ async function create(request, name, items) {
   return { category, bookmarks };
 }
 
+// dnd-kit attaches its keydown listener in a setTimeout after a keyboard pickup,
+// while the pressed state renders immediately. A timer queued now runs after
+// that one, so arrow keys pressed afterwards are not lost.
+async function keyboardSensorReady(page) {
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
+}
+
 async function drag(page, handle, target) {
   await handle.evaluate((element) =>
     element
@@ -202,6 +209,7 @@ test("keyboard sorting restores focus, Escape cancels, and cross-category drops 
   await handle.focus();
   await page.keyboard.press("Space");
   await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await keyboardSensorReady(page);
   await expect(status).toHaveText(`Position 3 of 3 in ${source.category.name}.`);
   await page.keyboard.press("ArrowUp");
   await expect(status).toHaveText(`Position 2 of 3 in ${source.category.name}.`);
@@ -230,6 +238,7 @@ test("keyboard sorting restores focus, Escape cancels, and cross-category drops 
   });
   await handle.press("Space");
   await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await keyboardSensorReady(page);
   await expect(status).toHaveText(`Position 2 of 3 in ${source.category.name}.`);
   await page.keyboard.press("ArrowDown");
   await expect(status).toHaveText(`Position 3 of 3 in ${source.category.name}.`);
