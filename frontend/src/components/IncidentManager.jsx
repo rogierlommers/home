@@ -1,6 +1,6 @@
 import { CalendarDays, Clock3, MapPin, ShieldCheck } from "lucide-react";
 import { useResource } from "../api";
-import { Empty, ErrorMessage, Loading, Refresh, SectionHeader } from "./UI";
+import { Empty, ErrorMessage, Loading, Refresh } from "./UI";
 
 export function dutyTime(duty, timezone) {
   const date = (value) =>
@@ -32,21 +32,7 @@ export default function IncidentManager() {
   const timezone = overview.data.timezone;
   return (
     <>
-      <SectionHeader
-        eyebrow="A LITTLE PEACE OF MIND"
-        title="Know who’s on call."
-        description="Your incident-manager duties for today and the next 13 days."
-      >
-        <Refresh loading={overview.loading} onClick={overview.refresh} />
-      </SectionHeader>
-      <div className="calendar-banner">
-        <ShieldCheck size={27} strokeWidth={1.4} />
-        <div>
-          <strong>The next two weeks, at a glance.</strong>
-          <p>Calendar times and notification schedules use {timezone}.</p>
-        </div>
-        <span className="pill">READ ONLY</span>
-      </div>
+      <Refresh loading={overview.loading} onClick={overview.refresh} />
       <ErrorMessage>{overview.error}</ErrorMessage>
       {overview.loading && !overview.data.duties.length ? (
         <Loading>Checking the calendar…</Loading>
