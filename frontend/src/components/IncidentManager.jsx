@@ -78,10 +78,6 @@ export default function IncidentManager() {
           ))}
         </div>
       )}
-      <p className="small-note">
-        Read-only calendar overview. Notification emails are sent by the
-        server’s scheduled worker, not by opening this page.
-      </p>
     </>
   );
 }
