@@ -1213,6 +1213,178 @@ textarea::placeholder {
   opacity: 1;
 }
 
+/* Dark theme: follows the operating system's appearance setting. */
+:root {
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #dde5dc;
+    background: #121815;
+    --pine: #9fd0b5;
+    --pine-fill: #2f6a57;
+    --muted: #a3b39f;
+    --line: #2c3731;
+    --surface: #1a221e;
+    --soft: #232d28;
+    --danger: #e8867f;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-color: #8fbf9f;
+  }
+  .skip-link,
+  .brand-mark,
+  .button.primary,
+  .toast {
+    background: var(--pine-fill);
+    color: #fff;
+  }
+  .button.primary:hover {
+    background: #3a7a65;
+  }
+  .sidebar {
+    background: #161d19;
+  }
+  .nav-item:hover,
+  .button.quiet:hover,
+  .icon-button:not(:disabled):hover,
+  .button.secondary:hover {
+    background: #26302b;
+  }
+  .nav-item.active {
+    background: #26332c;
+    color: #cfe5d6;
+  }
+  .nav-dot {
+    background: #8fbf9f;
+  }
+  .breadcrumb strong,
+  label {
+    color: #c4cfc6;
+  }
+  .button {
+    background: #232d28;
+  }
+  .button.secondary {
+    background: var(--surface);
+    border-color: #35423b;
+    color: #c4cfc6;
+  }
+  .pill {
+    background: #283629;
+  }
+  .count,
+  .mini-icon,
+  .empty-icon {
+    background: #26302a;
+    color: #a6c08f;
+  }
+  .count {
+    color: var(--muted);
+  }
+  .bookmark-row {
+    border-bottom-color: #242e29;
+  }
+  .bookmark-row.is-hidden {
+    background: #161d19;
+  }
+  .bookmark-row.is-dragging {
+    box-shadow: 0 3px 10px #00000060;
+  }
+  .panel,
+  .file-card,
+  .reading-card,
+  .modal {
+    background: var(--surface);
+  }
+  .modal {
+    border-color: var(--line);
+    color: #dde5dc;
+    box-shadow: 0 25px 100px #00000080;
+  }
+  .modal::backdrop {
+    background: #00000099;
+  }
+  label input:not([type="checkbox"], [type="radio"], [type="file"]),
+  label select,
+  label textarea {
+    background: #141b17;
+    border-color: #35423b;
+    color: #dde5dc;
+  }
+  .recipient-options label {
+    background: #141b17;
+    border-color: #2f3a34;
+  }
+  .recipient-options label.selected {
+    background: #213021;
+    border-color: #5d7f57;
+  }
+  .drop-zone {
+    background: #161d19;
+    border-color: #3a4a3e;
+  }
+  .drop-zone.is-dragging {
+    background: #213021;
+    border-color: #75935e;
+  }
+  .storage-drop {
+    background: transparent;
+  }
+  .storage-drop h2 {
+    color: #b5c9a5;
+  }
+  .error-message {
+    background: #351d1a;
+    border-color: #5a2f2a;
+    color: #f0b4a8;
+  }
+  .empty {
+    background: #161d19;
+    border-color: #34402f;
+  }
+  .file-card:hover {
+    border-color: #5d7752;
+  }
+  .file-preview {
+    background: #222b26;
+    color: #8fa67c;
+  }
+  .file-preview.image-preview {
+    background: #1e2622;
+  }
+  .download-icon {
+    background: #1a221ec9;
+    color: #a3b98f;
+  }
+  th {
+    background: #1e2722;
+  }
+  .bookmarklet-panel,
+  .calendar-banner {
+    background: #1c271f;
+    border-color: #2b382d;
+    color: var(--muted);
+  }
+  .article-icon {
+    background: #2d2a20;
+    color: #cbb98f;
+  }
+  .article-title:hover {
+    color: #a9c98a;
+  }
+  .article-title svg {
+    color: #75836e;
+  }
+  .date-tile {
+    background: #213021;
+  }
+}
+
 @media (min-width: 1500px) {
   main {
     padding-top: 55px;
