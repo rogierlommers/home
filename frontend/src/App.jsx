@@ -15,6 +15,7 @@ import Notify from "./components/Notify";
 import Storage from "./components/Storage";
 import ReadingList from "./components/ReadingList";
 import IncidentManager from "./components/IncidentManager";
+import ThemeSwitch from "./components/ThemeSwitch";
 
 const pages = [
   { id: "bookmarks", name: "Bookmarks", icon: Bookmark, component: Bookmarks },
@@ -94,6 +95,7 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <ThemeSwitch />
       </aside>
       <div className="main-shell">
         <header className="topbar">
