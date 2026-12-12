@@ -8,11 +8,11 @@ import (
 	"home/internal/repository"
 	"home/internal/service"
 	"home/web"
+	"log/slog"
 	"net/http"
 
 	openapiui "github.com/PeterTakahashi/gin-openapi/openapiui"
 	"github.com/gin-gonic/gin"
-	"github.com/sirupsen/logrus"
 )
 
 // ServerContext holds the HTTP server and service components.
@@ -34,15 +34,15 @@ func NewHTTPServer(cfg config.Config, appBuildTime string) (*ServerContext, erro
 		return nil, err
 	}
 	router.RemoteIPHeaders = []string{"X-Forwarded-For"}
-	router.Use(gin.Recovery())
 
+	// Access logging wraps recovery so requests that panic are logged as 500s.
 	if cfg.EnableAccessLogs {
-		logrus.Info("access logs are enabled")
-		// RSS readers can pass tokens in URLs; never log queries.
-		router.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}))
+		slog.Info("access logs are enabled")
+		router.Use(httpmiddleware.AccessLog(slog.Default()))
 	} else {
-		logrus.Info("access logs are disabled")
+		slog.Info("access logs are disabled")
 	}
+	router.Use(httpmiddleware.Recovery(slog.Default()))
 
 	httpmiddleware.RegisterGlobal(router)
 
@@ -55,7 +55,7 @@ func NewHTTPServer(cfg config.Config, appBuildTime string) (*ServerContext, erro
 	// mailer setup, using SMTP if configured, otherwise a disabled sender
 	var sender mailer.Sender = mailer.DisabledSender{}
 	if cfg.SMTPHost != "" && cfg.SMTPFrom != "" {
-		logrus.Infof("configured SMTP mailer with host %s and from address %s", cfg.SMTPHost, cfg.SMTPFrom)
+		slog.Info("configured SMTP mailer", "host", cfg.SMTPHost, "from", cfg.SMTPFrom)
 		sender = mailer.NewSMTPSender(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom)
 	}
 

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -10,7 +11,6 @@ import (
 	"home/internal/service"
 
 	"github.com/gin-gonic/gin"
-	"github.com/sirupsen/logrus"
 )
 
 type uploadStorageFileResponse struct {
@@ -302,7 +302,7 @@ func (h handlers) downloadStorageFile(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 5*time.Second)
 		defer cancel()
 		if err := h.svc.RecordStorageDownload(ctx, download); err != nil {
-			logrus.WithError(err).Warn("failed to record storage download")
+			slog.Warn("failed to record storage download", "error", err)
 		}
 	}
 }

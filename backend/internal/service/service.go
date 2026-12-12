@@ -1,14 +1,13 @@
 package service
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
 
 	"home/internal/config"
 	"home/internal/mailer"
 	"home/internal/repository"
-
-	"github.com/sirupsen/logrus"
 )
 
 // Service contains application use-cases.
@@ -50,7 +49,7 @@ func (s *Service) Close() {
 
 	if closer, ok := s.store.(interface{ Close() error }); ok {
 		if err := closer.Close(); err != nil {
-			logrus.Warnf("failed to close store: %v", err)
+			slog.Warn("failed to close store", "error", err)
 		}
 	}
 }

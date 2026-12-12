@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -10,7 +11,6 @@ import (
 
 	"github.com/dustin/go-humanize"
 	"github.com/gin-gonic/gin"
-	"github.com/sirupsen/logrus"
 )
 
 const generatedSubjectMaxLen = 80
@@ -74,7 +74,7 @@ func (h handlers) sendMail(c *gin.Context) {
 	// if strings.ToLower(c.Request.Header.Get("x-skip-multipart")) != "true" {
 	form, err := c.MultipartForm()
 	if err != nil {
-		logrus.Errorf("failed to parse multipart form: %v", err)
+		slog.Error("failed to parse multipart form", "error", err)
 		c.String(http.StatusBadRequest, "invalid request: failed to parse form data")
 		return
 	}
@@ -84,7 +84,7 @@ func (h handlers) sendMail(c *gin.Context) {
 		for _, fileHeader := range files {
 			file, err := fileHeader.Open()
 			if err != nil {
-				logrus.Infof("failed to open attachment %s: %v", fileHeader.Filename, err)
+				slog.Warn("failed to open attachment", "filename", fileHeader.Filename, "error", err)
 				c.String(http.StatusBadRequest, "invalid request: failed to read attachment")
 				return
 			}
@@ -113,7 +113,7 @@ func (h handlers) sendMail(c *gin.Context) {
 	})
 
 	if err != nil {
-		logrus.Errorf("failed to send mail: %v", err)
+		slog.Error("failed to send mail", "error", err)
 		switch {
 		case errors.Is(err, service.ErrInvalidMailInput):
 			c.String(http.StatusBadRequest, "invalid mail payload")
