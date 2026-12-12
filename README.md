@@ -219,12 +219,14 @@ runs on pull requests, pushes to `main`, and manual dispatch. It:
    retained in `test-diagnostics` for 7 days. No real mail or calendar is configured.
 5. Builds the Docker image after all tests pass. Pull requests and manual runs
    build without publishing; pushes to `main` publish `rogierlommers/home:latest`
-   and `rogierlommers/home:sha-<full-commit-SHA>` to Docker Hub.
+   and `rogierlommers/home:1.0.<run number>` to Docker Hub. The semver tag only
+   goes up, so What's Up Docker can detect and roll out new releases; the
+   pipeline no longer deploys itself.
 
 Configure repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` with write
 access to `rogierlommers/home`. The token should be a Docker Hub access token, not
-an account password. Pull-request code never runs in a secret-bearing deployment
-job; the workflow uses `pull_request`, not `pull_request_target`.
+an account password. Pull-request code never runs with these secrets; the
+workflow uses `pull_request`, not `pull_request_target`.
 
 ## Dependabot / automatic updates
 
