@@ -5,14 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/sirupsen/logrus"
 )
 
 var (
@@ -264,16 +263,16 @@ func detectStorageContentType(filename string) string {
 func (s *Service) StartStorageCleanupWorker() {
 	retentionDays := s.cfg.StorageCleanupDays
 	if retentionDays <= 0 {
-		logrus.Info("storage cleanup disabled")
+		slog.Info("storage cleanup disabled")
 		return
 	}
 
 	go func() {
 		// Run once at startup so old files are cleaned without waiting for the first tick.
 		if deleted, err := s.cleanupStorageOlderThan(context.Background(), retentionDays); err != nil {
-			logrus.Errorf("storage cleanup failed: %v", err)
+			slog.Error("storage cleanup failed", "error", err)
 		} else if deleted > 0 {
-			logrus.Infof("storage cleanup removed %d file(s)", deleted)
+			slog.Info("storage cleanup finished", "removed", deleted)
 		}
 
 		ticker := time.NewTicker(24 * time.Hour)
@@ -284,11 +283,11 @@ func (s *Service) StartStorageCleanupWorker() {
 			case <-ticker.C:
 				deleted, err := s.cleanupStorageOlderThan(context.Background(), retentionDays)
 				if err != nil {
-					logrus.Errorf("storage cleanup failed: %v", err)
+					slog.Error("storage cleanup failed", "error", err)
 					continue
 				}
 				if deleted > 0 {
-					logrus.Infof("storage cleanup removed %d file(s)", deleted)
+					slog.Info("storage cleanup finished", "removed", deleted)
 				}
 			case <-s.done:
 				return
@@ -337,10 +336,10 @@ func (s *Service) cleanupStorageOlderThan(ctx context.Context, days int) (int, e
 
 		fullPath := filepath.Join(uploadDir, entry.Name())
 		if removeErr := os.Remove(fullPath); removeErr != nil {
-			logrus.Warnf("storage cleanup failed to remove %s: %v", fullPath, removeErr)
+			slog.Warn("storage cleanup failed to remove file", "path", fullPath, "error", removeErr)
 			continue
 		} else {
-			logrus.Infof("storage cleanup removed %s (last modified: %s)", fullPath, info.ModTime().Format(time.RFC3339))
+			slog.Info("storage cleanup removed file", "path", fullPath, "last_modified", info.ModTime().Format(time.RFC3339))
 		}
 
 		deleted++

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -16,7 +17,6 @@ import (
 
 	"home/internal/mailer"
 
-	"github.com/sirupsen/logrus"
 	rrule "github.com/teambition/rrule-go"
 )
 
@@ -60,18 +60,18 @@ type incidentManagerEvent struct {
 // at the configured local wall-clock time. An empty feed URL disables the worker.
 func (s *Service) StartIncidentManagerWorker() {
 	if strings.TrimSpace(s.cfg.IncidentManagerICALURL) == "" {
-		logrus.Info("incident-manager notifications disabled")
+		slog.Info("incident-manager notifications disabled")
 		return
 	}
 
 	location, err := time.LoadLocation(incidentManagerTimezone)
 	if err != nil {
-		logrus.Errorf("incident-manager notifications disabled: invalid timezone: %v", err)
+		slog.Error("incident-manager notifications disabled: invalid timezone", "error", err)
 		return
 	}
 	scheduledTime, err := time.Parse("15:04", s.cfg.IncidentManagerNotifyAt)
 	if err != nil {
-		logrus.Errorf("incident-manager notifications disabled: invalid notification time: %v", err)
+		slog.Error("incident-manager notifications disabled: invalid notification time", "error", err)
 		return
 	}
 
@@ -87,9 +87,9 @@ func (s *Service) StartIncidentManagerWorker() {
 				err := s.sendIncidentManagerSummary(ctx, next)
 				cancel()
 				if err != nil {
-					logrus.Errorf("incident-manager notification failed: %v", err)
+					slog.Error("incident-manager notification failed", "error", err)
 				} else {
-					logrus.Info("incident-manager notification sent")
+					slog.Info("incident-manager notification sent")
 				}
 			case <-s.done:
 				if !timer.Stop() {

@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 	"time"
 
 	"home/internal/repository"
-
-	"github.com/sirupsen/logrus"
 )
 
 var ErrInvalidReadingListInput = errors.New("invalid reading list input")
@@ -48,7 +47,7 @@ func (s *Service) AddReadingListItem(ctx context.Context, in AddReadingListItemI
 
 	// Trace scraper requests without changing the saved item metadata.
 	// dump as much as possible for debugging.
-	logrus.Infof("adding reading list item: url=%s title=%s client_ip=%s user_agent=%s referer=%s", rawURL, title, in.ClientIP, in.UserAgent, in.Referer)
+	slog.Info("adding reading list item", "url", rawURL, "title", title, "client_ip", in.ClientIP, "user_agent", in.UserAgent, "referer", in.Referer)
 	// end debug
 
 	item, err := s.store.CreateReadingListItem(ctx, repository.ReadingListItem{
@@ -96,16 +95,16 @@ func repoReadingListItemToService(item repository.ReadingListItem) ReadingListIt
 func (s *Service) StartReadingListCleanupWorker() {
 	retentionDays := s.cfg.ReadingListCleanupDays
 	if retentionDays <= 0 {
-		logrus.Info("reading-list cleanup disabled")
+		slog.Info("reading-list cleanup disabled")
 		return
 	}
 
 	go func() {
 		// Run once at startup so stale items are cleaned without waiting for the first tick.
 		if deleted, err := s.cleanupReadingListOlderThan(context.Background(), retentionDays); err != nil {
-			logrus.Errorf("reading-list cleanup failed: %v", err)
+			slog.Error("reading-list cleanup failed", "error", err)
 		} else if deleted > 0 {
-			logrus.Infof("reading-list cleanup removed %d item(s)", deleted)
+			slog.Info("reading-list cleanup finished", "removed", deleted)
 		}
 
 		ticker := time.NewTicker(24 * time.Hour)
@@ -116,11 +115,11 @@ func (s *Service) StartReadingListCleanupWorker() {
 			case <-ticker.C:
 				deleted, err := s.cleanupReadingListOlderThan(context.Background(), retentionDays)
 				if err != nil {
-					logrus.Errorf("reading-list cleanup failed: %v", err)
+					slog.Error("reading-list cleanup failed", "error", err)
 					continue
 				}
 				if deleted > 0 {
-					logrus.Infof("reading-list cleanup removed %d item(s)", deleted)
+					slog.Info("reading-list cleanup finished", "removed", deleted)
 				}
 			case <-s.done:
 				return

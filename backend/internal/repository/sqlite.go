@@ -5,10 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
-
-	"github.com/sirupsen/logrus"
 
 	_ "modernc.org/sqlite"
 )
@@ -93,7 +92,7 @@ func (s *SQLiteStore) applyMigrations(ctx context.Context) error {
 			continue
 		}
 
-		logrus.Infof("applying sqlite migration v%d (%s)", m.version, m.name)
+		slog.Info("applying sqlite migration", "version", m.version, "name", m.name)
 
 		for _, stmt := range m.statements {
 			if _, err := tx.ExecContext(ctx, stmt); err != nil {
@@ -111,7 +110,7 @@ func (s *SQLiteStore) applyMigrations(ctx context.Context) error {
 		}
 
 		appliedCount++
-		logrus.Infof("applied sqlite migration v%d (%s)", m.version, m.name)
+		slog.Info("applied sqlite migration", "version", m.version, "name", m.name)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -119,9 +118,9 @@ func (s *SQLiteStore) applyMigrations(ctx context.Context) error {
 	}
 
 	if appliedCount == 0 {
-		logrus.Info("no pending sqlite migrations")
+		slog.Info("no pending sqlite migrations")
 	} else {
-		logrus.Infof("sqlite migrations complete: %d applied", appliedCount)
+		slog.Info("sqlite migrations complete", "applied", appliedCount)
 	}
 
 	return nil

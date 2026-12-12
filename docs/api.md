@@ -279,7 +279,7 @@ cancelled events are handled. Opening the dashboard does not send notifications.
 | --- | --- | --- |
 | `HTTP_BIND_ADDR` | `0.0.0.0:3000` | Listen address |
 | `SQLITE_PATH` | `home.db` locally | Database; Docker uses `/data/home.db` |
-| `LOG_LEVEL` | info logging | Logrus level |
+| `LOG_LEVEL` | info logging | `debug`, `info`, `warn` or `error` (log/slog level) |
 | `ENABLE_ACCESS_LOGS` | false | Method/path logs with queries omitted |
 | `TRUSTED_PROXIES` | empty | Narrow trusted ingress peers |
 

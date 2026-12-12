@@ -15,36 +15,40 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"home/internal/config"
 	"home/internal/server"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
-
-	"github.com/sirupsen/logrus"
 )
 
 var appBuildTime = "<< replaced during build >>"
 
 func main() {
 
+	logLevel := new(slog.LevelVar)
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: logLevel})))
+
 	cfg, err := config.Load()
 	if err != nil {
-		logrus.Fatalf("failed to load config: %v", err)
+		fatal("failed to load config", err)
 	}
 	if cfg.LogLevel != "" {
-		level, err := logrus.ParseLevel(cfg.LogLevel)
+		level, err := parseLogLevel(cfg.LogLevel)
 		if err != nil {
-			logrus.Fatalf("invalid LOG_LEVEL: %v", err)
+			fatal("invalid LOG_LEVEL", err)
 		}
-		logrus.SetLevel(level)
+		logLevel.Set(level)
 	}
 
 	// get a configured HTTP server instance
 	ctx, err := server.NewHTTPServer(cfg, appBuildTime)
 	if err != nil {
-		logrus.Fatalf("failed to initialize HTTP server: %v", err)
+		fatal("failed to initialize HTTP server", err)
 	}
 	defer ctx.Service.Close()
 
@@ -56,24 +60,48 @@ func main() {
 		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 		sig := <-sigCh
 
-		logrus.Infof("received signal %s, shutting down", sig)
+		slog.Info("received signal, shutting down", "signal", sig.String())
 
 		c, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
 
 		// attempt graceful shutdown with timeout
 		if err := ctx.Server.Shutdown(c); err != nil {
-			logrus.Infof("graceful shutdown failed: %v", err)
+			slog.Warn("graceful shutdown failed", "error", err)
 		}
 	}()
 
 	// run the server
-	logrus.Infof("home listening on http://%s (build %s)", cfg.HostPort, appBuildTime)
+	slog.Info("home listening", "url", "http://"+cfg.HostPort, "build", appBuildTime)
 	if err := ctx.Server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		logrus.Fatalf("server error: %v", err)
+		fatal("server error", err)
 	}
 
 	// wait for shutdown to complete
 	<-shutdownDone
-	logrus.Infof("server stopped")
+	slog.Info("server stopped")
+}
+
+// fatal logs err at error level and exits the process.
+func fatal(msg string, err error) {
+	slog.Error(msg, "error", err)
+	os.Exit(1)
+}
+
+// parseLogLevel accepts slog level names plus the logrus-only names
+// (trace, warning, fatal, panic) so existing LOG_LEVEL values keep working.
+func parseLogLevel(s string) (slog.Level, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "trace":
+		return slog.LevelDebug, nil
+	case "warning":
+		return slog.LevelWarn, nil
+	case "fatal", "panic":
+		return slog.LevelError, nil
+	}
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(s)); err != nil {
+		return 0, fmt.Errorf("unknown log level %q", s)
+	}
+	return level, nil
 }

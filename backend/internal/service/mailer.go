@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/mail"
 	"strings"
 
 	"home/internal/mailer"
-
-	"github.com/sirupsen/logrus"
 )
 
 var (
@@ -37,7 +36,7 @@ func (s *Service) SendMail(ctx context.Context, in SendMailInput) (int, error) {
 	}
 
 	if in.To == "" || in.Subject == "" || in.Body == "" {
-		logrus.Error("invalid mail input: missing required fields")
+		slog.Error("invalid mail input: missing required fields")
 		return 0, ErrInvalidMailInput
 	}
 
@@ -107,7 +106,7 @@ func (s *Service) StartMailWorker() {
 				}
 				// Send email with background context (worker is not tied to request lifetime)
 				if err := s.mailer.Send(context.Background(), task.msg); err != nil {
-					logrus.Errorf("failed to send mail to %s: %v", task.msg.To, err)
+					slog.Error("failed to send mail", "to", task.msg.To, "error", err)
 				}
 			case <-s.done:
 				// Drain remaining tasks before exiting
@@ -118,7 +117,7 @@ func (s *Service) StartMailWorker() {
 							return
 						}
 						if err := s.mailer.Send(context.Background(), task.msg); err != nil {
-							logrus.Errorf("failed to send mail to %s: %v", task.msg.To, err)
+							slog.Error("failed to send mail", "to", task.msg.To, "error", err)
 						}
 					default:
 						return

@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -9,15 +10,13 @@ import (
 	"testing"
 
 	"home/internal/config"
-
-	"github.com/gin-gonic/gin"
 )
 
 func TestExternalAPIQueryTokensAreNotLogged(t *testing.T) {
 	var logs bytes.Buffer
-	previous := gin.DefaultWriter
-	gin.DefaultWriter = &logs
-	t.Cleanup(func() { gin.DefaultWriter = previous })
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	ctx, err := NewHTTPServer(config.Config{
 		SQLitePath:       filepath.Join(t.TempDir(), "home.db"),
 		APIToken:         "test-query-token",
