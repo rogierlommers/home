@@ -39,6 +39,19 @@ updates:
         patterns: ['*']
     open-pull-requests-limit: 5
 
+  - package-ecosystem: docker-compose
+    assignees: [rogierlommers]
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:40'
+      timezone: UTC
+    groups:
+      compose-images:
+        patterns: ['*']
+    open-pull-requests-limit: 5
+
   - package-ecosystem: github-actions
     assignees: [rogierlommers]
     directory: /
