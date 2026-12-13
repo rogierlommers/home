@@ -15,7 +15,7 @@ RUN apk add --no-cache chromium
 ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 CMD ["npm", "run", "test:browser"]
 
-FROM golang:1.27.0-alpine AS backend-base
+FROM golang:1.27.4-alpine AS backend-base
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
