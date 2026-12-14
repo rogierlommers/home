@@ -302,6 +302,10 @@ main {
   font-size: 9px;
   color: #8a948e;
 }
+.uptime {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .section-header {
   display: flex;
   justify-content: space-between;

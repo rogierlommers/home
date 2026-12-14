@@ -305,5 +305,9 @@ Use `.env.example` for the complete settings inventory. Existing process
 variables take precedence over an optional `.env`. Invalid numeric limits and
 enabled-calendar settings fail configuration loading. `/api/health` returns
 `{"status":"ok"}`; it is a liveness check, not provider-delivery verification.
-Ingress policy controls external health access. The API specification lives at
+Ingress policy controls external health access. `/api/uptime` returns
+`{"started_at":"…","uptime_seconds":12345}` for the dashboard footer ("up 3 days,
+4 hours"); unlike health it stays behind the authenticated ingress. The footer
+counts on from `uptime_seconds`, so the browser's clock does not matter, and hides
+the value if the request fails. The API specification lives at
 `/openapi.yaml`, and the interactive UI at `/docs/index.html`.
