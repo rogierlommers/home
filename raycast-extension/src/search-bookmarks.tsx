@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List, Toast, showToast } from "@raycast/api";
+import { useState } from "react";
 import { getFavicon, useFetch, useFrecencySorting } from "@raycast/utils";
 import { authHeaders, Bookmark, BookmarksResponse, bookmarksUrl } from "./api";
 
@@ -23,7 +24,10 @@ function accessories(bookmark: Bookmark): List.Item.Accessory[] {
   return out;
 }
 
-export default function Command() {
+export default function Command(props: LaunchProps<{ arguments: Arguments.SearchBookmarks }>) {
+  // Start from the text typed in Raycast's root search (fallback command) or the optional argument (`bm jira`).
+  const [searchText, setSearchText] = useState((props.fallbackText ?? props.arguments.query ?? "").trim());
+
   // useFetch caches the last response, so the list shows instantly and refreshes in the background.
   const { data, isLoading, revalidate } = useFetch<BookmarksResponse>(bookmarksUrl(), {
     headers: authHeaders(),
@@ -44,7 +48,13 @@ export default function Command() {
   const { data: bookmarks, visitItem, resetRanking } = useFrecencySorting(data?.items ?? []);
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder={`Search ${bookmarks.length} bookmarks…`}>
+    <List
+      isLoading={isLoading}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+      filtering
+      searchBarPlaceholder={`Search ${bookmarks.length} bookmarks…`}
+    >
       {bookmarks.map((bookmark) => (
         <List.Item
           key={bookmark.id}
@@ -61,6 +71,11 @@ export default function Command() {
                 title="Copy as Markdown"
                 content={`[${bookmark.title}](${bookmark.url})`}
                 shortcut={Keyboard.Shortcut.Common.Copy}
+              />
+              <Action.CreateQuicklink
+                title="Create Quicklink"
+                quicklink={{ name: bookmark.title, link: bookmark.url }}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
               />
               <Action
                 title="Reload Bookmarks"

@@ -8,6 +8,14 @@ Raycast commands for the `home` app's token-authenticated `/api/external` API.
 | Send Note | `POST /api/external/mail/send` | Form with note, optional subject, recipient (private/work) and attachments. |
 | Quick Note | `POST /api/external/mail/send` | No-view command: type the note as an argument and it is mailed immediately. |
 
+## Searching from Raycast's root search
+
+Raycast does not let extensions add results to its root search, so there are three ways to get there quickly:
+
+- **Argument:** give Search Bookmarks an alias such as `bm` (Raycast Settings → Extensions → Home). `bm jira` then `↵` opens the list already filtered on "jira".
+- **Fallback command:** add Search Bookmarks with Raycast's **Manage Fallback Commands** command. When root search finds nothing, pick it and the list opens filtered on what you typed.
+- **Quicklinks:** in the list, `⌘⇧L` (Create Quicklink) saves the selected bookmark as a Raycast Quicklink, which does appear directly in root search. Quicklinks are copies: they do not update when the bookmark changes.
+
 ## Preferences
 
 - **Home URL**: defaults to `https://home.lommers.org`.
