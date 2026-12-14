@@ -92,7 +92,7 @@ func TestNewHTTPServerServesRoutesWithoutAppAuthentication(t *testing.T) {
 		})
 	}
 
-	for _, path := range []string{"/api/external/bookmarks", "/api/external/bookmarks/alfred", "/api/external/reading-list/rss"} {
+	for _, path := range []string{"/api/external/bookmarks", "/api/external/bookmarks/alfred", "/api/external/bookmarks/raycast", "/api/external/reading-list/rss"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
 		ctx.Server.Handler.ServeHTTP(rec, req)

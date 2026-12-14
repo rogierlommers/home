@@ -24,6 +24,7 @@ func RegisterExternal(router gin.IRouter, svc *service.Service, cfg config.Confi
 	external.GET("/reading-list/rss", queryOrBearer, h.getExternalReadingListRSS)
 	external.GET("/bookmarks", bearer, h.listExternalBookmarks)
 	external.GET("/bookmarks/alfred", bearer, h.listExternalBookmarksAlfred)
+	external.GET("/bookmarks/raycast", bearer, h.listExternalBookmarksRaycast)
 }
 
 const maxExternalMailBytes = 32 * 1024 * 1024

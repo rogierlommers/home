@@ -33,6 +33,9 @@ Notify form without the introductory bookmark banner or sidebar/footer slogans.
   Alfred-only CSV in a wide, plain-text dialog. It loads the current contents on
   opening, retains edits after save errors, and does not change category bookmarks.
   Saving an empty editor clears the CSV; Cancel discards unsaved edits.
+- **Raycast:** `GET /api/external/bookmarks/raycast` (API token) feeds the
+  extension in `raycast-extension/`: all bookmarks (hidden included) with their category plus the CSV
+  links, with stable IDs for usage ranking and a list of skipped CSV rows.
 - **Notify:** a single-panel form with private/work email destinations, attachments through picker or
   drag/drop, duplicate detection, 10 MiB per-file limit, and asynchronous delivery.
   Failed requests retain the draft and attachments; accepted requests clear them.

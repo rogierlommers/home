@@ -47,8 +47,8 @@ function CSVForm({ initialContent, saving, setSaving, onClose, onSaved }) {
         </label>
         <p id="csv-help" className="fine-print">
           One {`"Name","https://example.com"`} row per link. Saving replaces the
-          full contents; saving an empty editor clears the CSV. Malformed CSV
-          can stop Alfred from reading subsequent rows.
+          full contents; saving an empty editor clears the CSV. Malformed
+          rows are skipped; the rows after them still load.
         </p>
         <ErrorMessage>{error}</ErrorMessage>
         <div className="form-actions">
@@ -77,7 +77,7 @@ export default function BookmarkCSV({ onClose, notify }) {
       busy={saving}
     >
       <p className="muted">
-        Additional bookmarks for Alfred only. Your category bookmarks are not
+        Additional bookmarks for Alfred and Raycast only. Your category bookmarks are not
         changed.
       </p>
       {csv.loading ? (
