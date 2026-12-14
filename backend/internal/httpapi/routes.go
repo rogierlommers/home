@@ -33,6 +33,7 @@ func Register(router gin.IRouter, svc *service.Service, cfg config.Config) {
 	router.GET("/openapi.yaml", h.openapiSpec)
 
 	api := router.Group("/api")
+	api.GET("/uptime", h.uptime)
 	api.POST("/mail/send", h.sendMail)
 	api.POST("/storage/upload", h.uploadStorageFile)
 	api.POST("/storage/uploads", h.uploadStorageFiles)

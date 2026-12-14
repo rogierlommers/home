@@ -286,6 +286,13 @@ definitions:
       uploaded:
         type: integer
     type: object
+  httpapi.uptimeResponse:
+    properties:
+      started_at:
+        type: string
+      uptime_seconds:
+        type: integer
+    type: object
 info:
   contact: {}
   description: |-
@@ -1188,6 +1195,21 @@ paths:
       summary: Upload multiple files to server storage
       tags:
       - storage
+  /api/uptime:
+    get:
+      description: When the server process started and how long it has been running.
+        Clients should count from uptime_seconds rather than started_at so their own
+        clock skew does not matter.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.uptimeResponse'
+      summary: Server uptime
+      tags:
+      - health
 securityDefinitions:
   ExternalBearerAuth:
     description: Send Bearer followed by the configured API_TOKEN.
