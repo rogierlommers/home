@@ -14,8 +14,16 @@
       "name": "search-bookmarks",
       "title": "Search Bookmarks",
       "subtitle": "Home",
-      "description": "Search home bookmarks and open them in the default browser",
-      "mode": "view"
+      "description": "Search home bookmarks and open them in the default browser. Accepts an optional search term and works as a fallback command.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search",
+          "type": "text",
+          "required": false
+        }
+      ]
     },
     {
       "name": "send-note",
