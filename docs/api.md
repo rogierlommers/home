@@ -150,7 +150,8 @@ Saving replaces the whole CSV, including clearing it when the editor is empty.
 Cancel, Escape, or closing the dialog discards unsaved edits when no save is in
 progress. CSV items omit `id`. Rows are parsed one line at a time: a malformed row, a row
 without a URL, or an exact duplicate is skipped without hiding the rows after it.
-A row with an unquoted comma in its name uses the last field as the URL. The
+A row with an unquoted comma in its name uses the last field as the URL, and
+trailing empty fields (a trailing comma) are ignored. The
 editor does not validate or rewrite the CSV format.
 
 Raycast (`GET /api/external/bookmarks/raycast`, Bearer token only) returns the

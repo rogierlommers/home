@@ -23,7 +23,9 @@ func TestParseBookmarkCSVSkipsMalformedRowsWithoutStopping(t *testing.T) {
 		"Acme, Inc,https://acme.example\n" +
 		"\"empty\",\"\"\n" +
 		"\"one\",\"https://one.example\"\n" +
-		"  \"last\", \"https://last.example\"  \n"
+		"  \"last\", \"https://last.example\"  \n" +
+		"\"trailing\",\"https://trailing.example\",\n" +
+		"\"trailing2\",\"https://trailing2.example\",\"\",\n"
 
 	entries, skipped := parseBookmarkCSV(content)
 
@@ -32,6 +34,8 @@ func TestParseBookmarkCSVSkipsMalformedRowsWithoutStopping(t *testing.T) {
 		{Line: 4, Name: "bad \"quote", URL: "https://bad.example"},
 		{Line: 5, Name: "Acme, Inc", URL: "https://acme.example"},
 		{Line: 8, Name: "last", URL: "https://last.example"},
+		{Line: 9, Name: "trailing", URL: "https://trailing.example"},
+		{Line: 10, Name: "trailing2", URL: "https://trailing2.example"},
 	}
 	if len(entries) != len(want) {
 		t.Fatalf("entries = %+v, want %+v", entries, want)
