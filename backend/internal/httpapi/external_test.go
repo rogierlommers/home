@@ -52,6 +52,7 @@ func TestExternalAPIReusesHandlersAndRestrictsScope(t *testing.T) {
 		{http.MethodGet, "/api/external/reading-list/rss", ""},
 		{http.MethodGet, "/api/external/bookmarks", ""},
 		{http.MethodGet, "/api/external/bookmarks/alfred", ""},
+		{http.MethodGet, "/api/external/bookmarks/raycast", ""},
 	} {
 		rec := performJSONRequest(router, test.method, test.path, test.body)
 		if rec.Code != http.StatusUnauthorized {

@@ -48,6 +48,13 @@ definitions:
       content:
         type: string
     type: object
+  httpapi.bookmarkCSVSkip:
+    properties:
+      line:
+        type: integer
+      reason:
+        type: string
+    type: object
   httpapi.bookmarkResponse:
     properties:
       category_id:
@@ -125,6 +132,37 @@ definitions:
         type: string
       timezone:
         type: string
+    type: object
+  httpapi.raycastBookmarkItemResponse:
+    properties:
+      category:
+        type: string
+      hidden:
+        type: boolean
+      id:
+        description: ID is stable per bookmark ("bookmark:<id>" or "csv:<hash>") so
+          Raycast can rank by frecency.
+        type: string
+      source:
+        enum:
+        - bookmark
+        - csv
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+    type: object
+  httpapi.raycastBookmarksResponse:
+    properties:
+      csv_skipped:
+        items:
+          $ref: '#/definitions/httpapi.bookmarkCSVSkip'
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/httpapi.raycastBookmarkItemResponse'
+        type: array
     type: object
   httpapi.readingListItemResponse:
     properties:
@@ -651,6 +689,35 @@ paths:
       security:
       - ExternalBearerAuth: []
       summary: List bookmarks in Alfred format using an API token
+      tags:
+      - external
+  /api/external/bookmarks/raycast:
+    get:
+      description: All category bookmarks, hidden ones included (flagged with hidden),
+        in dashboard order, followed by the additional CSV links. Malformed CSV rows
+        are skipped and listed in csv_skipped instead of hiding later rows.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.raycastBookmarksResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      security:
+      - ExternalBearerAuth: []
+      summary: List bookmarks for the Raycast extension using an API token
       tags:
       - external
   /api/external/mail/send:
