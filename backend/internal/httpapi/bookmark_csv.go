@@ -31,7 +31,7 @@ type bookmarkCSVSkip struct {
 // row is skipped and reported instead of hiding every row after it.
 // Blank lines and lines starting with # are ignored. A row with more than two
 // fields (an unquoted comma in the name) uses the last field as the URL and
-// the text before the last comma as the name. Exact duplicates are reported once as skipped.
+// the text before it as the name. Trailing empty fields are ignored. Exact duplicates are reported once as skipped.
 func parseBookmarkCSV(content string) ([]bookmarkCSVEntry, []bookmarkCSVSkip) {
 	entries := make([]bookmarkCSVEntry, 0)
 	skipped := make([]bookmarkCSVSkip, 0)
@@ -58,11 +58,17 @@ func parseBookmarkCSV(content string) ([]bookmarkCSVEntry, []bookmarkCSVSkip) {
 			continue
 		}
 
+		// Ignore trailing empty fields, e.g. a trailing comma after the URL.
+		for len(record) > 2 && strings.TrimSpace(record[len(record)-1]) == "" {
+			record = record[:len(record)-1]
+		}
+
 		url := strings.TrimSpace(record[len(record)-1])
 		name := strings.TrimSpace(record[0])
-		if len(record) > 2 {
-			// Unquoted comma in the name: keep everything before the last comma verbatim.
-			name = strings.Trim(strings.TrimSpace(text[:strings.LastIndex(text, ",")]), `"`)
+		if len(record) > 2 && url != "" {
+			// Unquoted comma in the name: keep everything before the URL verbatim.
+			before := text[:strings.LastIndex(text, url)]
+			name = strings.Trim(strings.TrimRight(before, " \t\","), `" `)
 		}
 		if url == "" {
 			skipped = append(skipped, bookmarkCSVSkip{Line: line, Reason: "missing URL"})
