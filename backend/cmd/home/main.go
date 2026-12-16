@@ -31,7 +31,7 @@ var appBuildTime = "<< replaced during build >>"
 func main() {
 
 	logLevel := new(slog.LevelVar)
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: logLevel})))
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: logLevel})))
 
 	cfg, err := config.Load()
 	if err != nil {
