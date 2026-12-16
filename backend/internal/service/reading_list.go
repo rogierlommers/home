@@ -47,7 +47,7 @@ func (s *Service) AddReadingListItem(ctx context.Context, in AddReadingListItemI
 
 	// Trace scraper requests without changing the saved item metadata.
 	// dump as much as possible for debugging.
-	slog.Info("adding reading list item", "url", rawURL, "title", title, "client_ip", in.ClientIP, "user_agent", in.UserAgent, "referer", in.Referer)
+	slog.Debug("adding reading list item", "url", rawURL, "title", title, "client_ip", in.ClientIP, "user_agent", in.UserAgent, "referer", in.Referer)
 	// end debug
 
 	item, err := s.store.CreateReadingListItem(ctx, repository.ReadingListItem{
