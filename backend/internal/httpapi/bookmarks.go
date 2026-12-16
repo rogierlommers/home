@@ -2,10 +2,8 @@ package httpapi
 
 import (
 	"crypto/sha256"
-	"encoding/csv"
 	"encoding/hex"
 	"errors"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -295,33 +293,16 @@ func (h handlers) listBookmarksAlfred(c *gin.Context) {
 }
 
 func alfredBookmarkCSVItems(content string) []alfredBookmarkItemResponse {
-	reader := csv.NewReader(strings.NewReader(content))
-	reader.Comment = '#'
-	reader.FieldsPerRecord = 2
-
-	items := make([]alfredBookmarkItemResponse, 0)
-	for {
-		record, err := reader.Read()
-		if errors.Is(err, io.EOF) {
-			return items
-		}
-		if err != nil {
-			return items
-		}
-
-		tag := strings.TrimSpace(record[0])
-		url := strings.TrimSpace(record[1])
-		if url == "" {
-			continue
-		}
-
-		sum := sha256.Sum256([]byte("bookmark-csv\x00" + tag + "\x00" + url))
+	entries, _ := parseBookmarkCSV(content)
+	items := make([]alfredBookmarkItemResponse, 0, len(entries))
+	for _, e := range entries {
 		items = append(items, alfredBookmarkItemResponse{
-			UID:   hex.EncodeToString(sum[:]),
-			Title: tag,
-			Arg:   url,
+			UID:   e.UID(),
+			Title: e.Name,
+			Arg:   e.URL,
 		})
 	}
+	return items
 }
 
 // createBookmark godoc

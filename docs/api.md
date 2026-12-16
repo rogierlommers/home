@@ -17,6 +17,7 @@ Only these external method/path pairs validate the shared `API_TOKEN`:
 | GET | `/api/external/reading-list/rss` | RSS |
 | GET | `/api/external/bookmarks` | Bookmark JSON |
 | GET | `/api/external/bookmarks/alfred` | Alfred workflow output |
+| GET | `/api/external/bookmarks/raycast` | Raycast extension output |
 
 An empty/whitespace token disables these routes with `503`; missing/invalid
 credentials return `401` with a `home-external-api` Bearer challenge. Use
@@ -46,7 +47,7 @@ snippet for your private deployment; validate the merged configuration first):
 home.example.com {
     @external_get {
         method GET
-        path /api/external/bookmarks /api/external/bookmarks/alfred /api/external/reading-list/rss
+        path /api/external/bookmarks /api/external/bookmarks/alfred /api/external/bookmarks/raycast /api/external/reading-list/rss
     }
     @external_post {
         method POST
@@ -147,8 +148,25 @@ The dialog closes only after a successful JSON response confirms the submitted
 contents; an HTML login response or an invalid acknowledgment retains the draft.
 Saving replaces the whole CSV, including clearing it when the editor is empty.
 Cancel, Escape, or closing the dialog discards unsaved edits when no save is in
-progress. CSV items omit `id`. Parsing stops at the first malformed row, skipping
-empty URLs; the editor does not validate or rewrite the CSV format.
+progress. CSV items omit `id`. Rows are parsed one line at a time: a malformed row, a row
+without a URL, or an exact duplicate is skipped without hiding the rows after it.
+A row with an unquoted comma in its name uses the last field as the URL, and
+trailing empty fields (a trailing comma) are ignored. The
+editor does not validate or rewrite the CSV format.
+
+Raycast (`GET /api/external/bookmarks/raycast`, Bearer token only) returns the
+category bookmarks in dashboard order, hidden ones always included and marked
+`"hidden":true`, followed by the CSV links. It takes no query parameters:
+
+```json
+{"items":[{"id":"bookmark:1","title":"Calendar","url":"https://calendar.example.com","category":"Work","source":"bookmark","hidden":false},
+          {"id":"csv:3f1c...","title":"Docs","url":"https://docs.example.com","source":"csv","hidden":false}],
+ "csv_skipped":[{"line":7,"reason":"expected \"name\",\"URL\""}]}
+```
+
+`id` is stable per bookmark (database ID, or a hash of the CSV name and URL) so
+clients can rank by usage. Uncategorized bookmarks report `"Uncategorized"`; CSV
+links have no category. `csv_skipped` lists the CSV lines that were ignored.
 
 ## Notify
 
@@ -287,5 +305,9 @@ Use `.env.example` for the complete settings inventory. Existing process
 variables take precedence over an optional `.env`. Invalid numeric limits and
 enabled-calendar settings fail configuration loading. `/api/health` returns
 `{"status":"ok"}`; it is a liveness check, not provider-delivery verification.
-Ingress policy controls external health access. The API specification lives at
+Ingress policy controls external health access. `/api/uptime` returns
+`{"started_at":"…","uptime_seconds":12345}` for the dashboard footer ("up 3 days,
+4 hours"); unlike health it stays behind the authenticated ingress. The footer
+counts on from `uptime_seconds`, so the browser's clock does not matter, and hides
+the value if the request fails. The API specification lives at
 `/openapi.yaml`, and the interactive UI at `/docs/index.html`.

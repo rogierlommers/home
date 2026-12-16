@@ -1,0 +1,120 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "home",
+  "title": "Home",
+  "description": "Search bookmarks and send notes through the home app",
+  "icon": "icon.png",
+  "author": "rogierlommers",
+  "license": "MIT",
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "search-bookmarks",
+      "title": "Search Bookmarks",
+      "subtitle": "Home",
+      "description": "Search home bookmarks and open them in the default browser. Accepts an optional search term and works as a fallback command.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "send-note",
+      "title": "Send Note",
+      "subtitle": "Home",
+      "description": "Compose a note with optional subject and attachments and email it",
+      "mode": "view"
+    },
+    {
+      "name": "quick-note",
+      "title": "Quick Note",
+      "subtitle": "Home",
+      "description": "Email a one-line note straight from the Raycast search bar",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "note",
+          "placeholder": "Note",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "recipient",
+          "placeholder": "Recipient",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Private",
+              "value": "private"
+            },
+            {
+              "title": "Work",
+              "value": "work"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "baseUrl",
+      "title": "Home URL",
+      "description": "Base URL of the home app",
+      "type": "textfield",
+      "required": true,
+      "default": "https://home.lommers.org"
+    },
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "Value of API_TOKEN configured in the home app",
+      "type": "password",
+      "required": true
+    },
+    {
+      "name": "defaultRecipient",
+      "title": "Default Recipient",
+      "description": "Destination used when none is chosen",
+      "type": "dropdown",
+      "required": false,
+      "default": "private",
+      "data": [
+        {
+          "title": "Private",
+          "value": "private"
+        },
+        {
+          "title": "Work",
+          "value": "work"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  }
+}

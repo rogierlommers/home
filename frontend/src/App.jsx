@@ -16,6 +16,7 @@ import Storage from "./components/Storage";
 import ReadingList from "./components/ReadingList";
 import IncidentManager from "./components/IncidentManager";
 import ThemeSwitch from "./components/ThemeSwitch";
+import Uptime from "./components/Uptime";
 
 const pages = [
   { id: "bookmarks", name: "Bookmarks", icon: Bookmark, component: Bookmarks },
@@ -132,6 +133,7 @@ export default function App() {
               {" "}
               · web build {new Date(__BUILD_TIME__).toLocaleDateString()}
             </span>
+            <Uptime />
           </span>
         </footer>
       </div>
