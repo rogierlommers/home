@@ -57,8 +57,6 @@ assert bookmark["category_id"] == 0 and "tag" not in bookmark and "tags" not in 
 bookmark.update(category_id=category["id"], hidden=True)
 api(f'/api/bookmarks/{bookmark["id"]}', method="PATCH", data=bookmark)
 assert not any(item["id"] == bookmark["id"] for item in api("/api/bookmarks"))
-assert any(item.get("id") == bookmark["id"] and item["title"] == bookmark["title"] for item in api("/api/bookmarks/alfred?include_hidden=true")["items"])
-assert not any(item.get("id") == bookmark["id"] for item in api("/api/bookmarks/alfred")["items"])
 
 boundary = "home-smoke-boundary"
 filename = f"smoke-{suffix}.txt"
@@ -80,4 +78,4 @@ assert ("Reading " + suffix).encode() in rss
 _, headers = request("/api/reading-list/bookmarklet-input?url=https%3A%2F%2Fexample.com")
 assert "__Host-home_reading_list_csrf=" in headers["Set-Cookie"]
 request("/api/reading-list/bookmarklet-input", status=403, method="POST", data=b"url=https%3A%2F%2Fexample.com", headers={"Content-Type": "application/x-www-form-urlencoded"})
-print("PASS: embedded bundle, API boundaries, optional category, hidden/Alfred, uploads/history, RSS, bookmarklet CSRF")
+print("PASS: embedded bundle, API boundaries, optional category, hidden, uploads/history, RSS, bookmarklet CSRF")

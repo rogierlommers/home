@@ -21,7 +21,7 @@ test("partial uploads retain only failed files for retry", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("file already exists");
 });
 
-test("category-only bookmark lifecycle, hidden links, Alfred, and responsive layout", async ({
+test("category-only bookmark lifecycle, hidden links, and responsive layout", async ({
   page,
   request,
 }) => {
@@ -67,20 +67,6 @@ test("category-only bookmark lifecycle, hidden links, Alfred, and responsive lay
   await expect(
     page.getByRole("link", { name: new RegExp(`${title} edited`) }),
   ).toBeVisible();
-  const alfred = await (
-    await request.get("/api/bookmarks/alfred?include_hidden=true")
-  ).json();
-  expect(
-    alfred.items.some(
-      (item) =>
-        item.title === `${title} edited` &&
-        item.arg === `https://example.com/${suffix}`,
-    ),
-  ).toBe(true);
-  const visible = await (await request.get("/api/bookmarks/alfred")).json();
-  expect(visible.items.some((item) => item.title === `${title} edited`)).toBe(
-    false,
-  );
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(

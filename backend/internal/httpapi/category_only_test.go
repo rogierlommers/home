@@ -21,10 +21,4 @@ func TestCategoryOnlyBookmarksAllowUnassignedAndPreserveHiddenEdits(t *testing.T
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"hidden":true`) {
 		t.Fatalf("hidden edit: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := performJSONRequest(router, http.MethodGet, "/api/bookmarks/alfred", ""); strings.Contains(rec.Body.String(), "Edited") {
-		t.Fatal("hidden link exposed by default")
-	}
-	if rec := performJSONRequest(router, http.MethodGet, "/api/bookmarks/alfred?include_hidden=true", ""); !strings.Contains(rec.Body.String(), `"title":"Edited"`) {
-		t.Fatal("Alfred title must be the name, without prefixes")
-	}
 }

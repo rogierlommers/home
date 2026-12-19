@@ -130,11 +130,6 @@ func TestCategoryAndBookmarkHandlers(t *testing.T) {
 		t.Fatalf("include_hidden response = status %d body %q", rec.Code, rec.Body.String())
 	}
 
-	rec = performJSONRequest(router, http.MethodGet, "/api/bookmarks/alfred?include_hidden=true", "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"arg":"https://example.org"`) || !strings.Contains(rec.Body.String(), `"title":"Updated"`) {
-		t.Fatalf("alfred response = status %d body %q", rec.Code, rec.Body.String())
-	}
-
 	rec = performJSONRequest(router, http.MethodPatch, "/api/bookmarks/reorder", `{"ids":[1]}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("reorder status = %d, want %d", rec.Code, http.StatusOK)
@@ -215,30 +210,6 @@ func TestBookmarkCSVHandlersDoNotModifyBookmarks(t *testing.T) {
 	rec = performJSONRequest(router, http.MethodGet, "/api/bookmarks", "")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "https://example.com") || strings.Contains(rec.Body.String(), "https://www.google.com") {
 		t.Fatalf("bookmarks changed after saving CSV = status %d body %q", rec.Code, rec.Body.String())
-	}
-
-	rec = performJSONRequest(router, http.MethodGet, "/api/bookmarks/alfred", "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"arg":"https://www.google.com"`) || !strings.Contains(rec.Body.String(), `"title":"tag1 tag2"`) {
-		t.Fatalf("alfred response missing bookmark CSV item = status %d body %q", rec.Code, rec.Body.String())
-	}
-	if strings.Contains(rec.Body.String(), `"title":"tag1 tag2 - https://www.google.com"`) {
-		t.Fatalf("Alfred bookmark CSV title unexpectedly includes the URL: %q", rec.Body.String())
-	}
-	if strings.Contains(rec.Body.String(), `"id":0`) {
-		t.Fatalf("Alfred bookmark CSV item unexpectedly has an ID: %q", rec.Body.String())
-	}
-}
-
-func TestAlfredBookmarkCSVItemsIgnoresCommentsAndEmptyLines(t *testing.T) {
-	items := alfredBookmarkCSVItems("# personal links\n\n\"tag\",\"https://one.example\"\n\n\"other\",\"https://two.example\"")
-	if len(items) != 2 {
-		t.Fatalf("alfredBookmarkCSVItems() len = %d, want 2", len(items))
-	}
-	if items[0].Arg != "https://one.example" || items[0].Title != "tag" {
-		t.Fatalf("alfredBookmarkCSVItems() = %+v", items[0])
-	}
-	if items[1].Arg != "https://two.example" || items[1].Title != "other" {
-		t.Fatalf("alfredBookmarkCSVItems() = %+v", items[1])
 	}
 }
 

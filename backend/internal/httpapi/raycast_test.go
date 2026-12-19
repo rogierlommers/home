@@ -61,13 +61,6 @@ func TestParseBookmarkCSVSkipsMalformedRowsWithoutStopping(t *testing.T) {
 	}
 }
 
-func TestAlfredKeepsRowsAfterMalformedCSVRow(t *testing.T) {
-	items := alfredBookmarkCSVItems("\"a\",\"https://a.example\"\n\"broken\"\n\"b\",\"https://b.example\"")
-	if len(items) != 2 || items[1].Arg != "https://b.example" {
-		t.Fatalf("alfredBookmarkCSVItems() = %+v, want rows before and after the malformed one", items)
-	}
-}
-
 func TestExternalRaycastBookmarks(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cfg := config.Config{APIToken: "test-api-token"}

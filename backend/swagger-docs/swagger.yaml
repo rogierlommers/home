@@ -8,31 +8,6 @@ definitions:
     required:
     - url
     type: object
-  httpapi.alfredBookmarkItemResponse:
-    properties:
-      arg:
-        type: string
-      id:
-        type: integer
-      title:
-        type: string
-      uid:
-        type: string
-    type: object
-  httpapi.alfredBookmarksResponse:
-    properties:
-      cache:
-        $ref: '#/definitions/httpapi.alfredCacheResponse'
-      items:
-        items:
-          $ref: '#/definitions/httpapi.alfredBookmarkItemResponse'
-        type: array
-    type: object
-  httpapi.alfredCacheResponse:
-    properties:
-      seconds:
-        type: integer
-    type: object
   httpapi.apiErrorResponse:
     properties:
       error:
@@ -502,27 +477,6 @@ paths:
       summary: Toggle bookmark hidden status
       tags:
       - bookmarks
-  /api/bookmarks/alfred:
-    get:
-      parameters:
-      - description: Include hidden bookmarks
-        in: query
-        name: include_hidden
-        type: boolean
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/httpapi.alfredBookmarksResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/httpapi.apiErrorResponse'
-      summary: List bookmarks in Alfred workflow format
-      tags:
-      - bookmarks
   /api/bookmarks/reorder:
     patch:
       consumes:
@@ -665,37 +619,6 @@ paths:
       security:
       - ExternalBearerAuth: []
       summary: List bookmarks using an API token
-      tags:
-      - external
-  /api/external/bookmarks/alfred:
-    get:
-      parameters:
-      - description: Include hidden bookmarks
-        in: query
-        name: include_hidden
-        type: boolean
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/httpapi.alfredBookmarksResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/httpapi.apiErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/httpapi.apiErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/httpapi.apiErrorResponse'
-      security:
-      - ExternalBearerAuth: []
-      summary: List bookmarks in Alfred format using an API token
       tags:
       - external
   /api/external/bookmarks/raycast:

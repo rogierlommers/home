@@ -51,7 +51,6 @@ func TestExternalAPIReusesHandlersAndRestrictsScope(t *testing.T) {
 		{http.MethodPost, "/api/external/mail/send", ""},
 		{http.MethodGet, "/api/external/reading-list/rss", ""},
 		{http.MethodGet, "/api/external/bookmarks", ""},
-		{http.MethodGet, "/api/external/bookmarks/alfred", ""},
 		{http.MethodGet, "/api/external/bookmarks/raycast", ""},
 	} {
 		rec := performJSONRequest(router, test.method, test.path, test.body)
@@ -110,7 +109,7 @@ func TestExternalAPIReusesHandlersAndRestrictsScope(t *testing.T) {
 			t.Fatal("RSS must not expose request provenance")
 		}
 	}
-	for _, path := range []string{"/api/bookmarks", "/api/bookmarks/alfred"} {
+	for _, path := range []string{"/api/bookmarks"} {
 		external := request(http.MethodGet, strings.Replace(path, "/api/", "/api/external/", 1), "", true)
 		internal := performJSONRequest(router, http.MethodGet, path, "")
 		if external.Code != http.StatusOK || external.Body.String() != internal.Body.String() || !strings.Contains(external.Body.String(), "Example") {
@@ -149,7 +148,7 @@ func TestExternalAPIDisabledWithoutToken(t *testing.T) {
 		{http.MethodPost, "/api/external/mail/send"},
 		{http.MethodGet, "/api/external/reading-list/rss"},
 		{http.MethodGet, "/api/external/bookmarks"},
-		{http.MethodGet, "/api/external/bookmarks/alfred"},
+		{http.MethodGet, "/api/external/bookmarks/raycast"},
 	} {
 		rec := performJSONRequest(router, test.method, test.path, "")
 		if rec.Code != http.StatusServiceUnavailable || !json.Valid(rec.Body.Bytes()) {
