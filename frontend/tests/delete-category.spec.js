@@ -76,12 +76,6 @@ test("deleting a category moves visible and hidden bookmarks to Uncategorized wi
         : bookmark,
     ),
   );
-  const alfred = await (
-    await request.get("/api/bookmarks/alfred?include_hidden=true")
-  ).json();
-  expect(alfred.items.some((item) => item.title === `Hidden ${suffix}`)).toBe(
-    true,
-  );
 
   const emptyName = `Empty category ${suffix}`;
   await request.post("/api/categories", { data: { name: emptyName } });

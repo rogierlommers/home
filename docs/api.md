@@ -16,7 +16,6 @@ Only these external method/path pairs validate the shared `API_TOKEN`:
 | POST | `/api/external/mail/send` | Queue an email |
 | GET | `/api/external/reading-list/rss` | RSS |
 | GET | `/api/external/bookmarks` | Bookmark JSON |
-| GET | `/api/external/bookmarks/alfred` | Alfred workflow output |
 | GET | `/api/external/bookmarks/raycast` | Raycast extension output |
 
 An empty/whitespace token disables these routes with `503`; missing/invalid
@@ -47,7 +46,7 @@ snippet for your private deployment; validate the merged configuration first):
 home.example.com {
     @external_get {
         method GET
-        path /api/external/bookmarks /api/external/bookmarks/alfred /api/external/bookmarks/raycast /api/external/reading-list/rss
+        path /api/external/bookmarks /api/external/bookmarks/raycast /api/external/reading-list/rss
     }
     @external_post {
         method POST
@@ -86,8 +85,7 @@ Preserve Authorization, public Host, Origin, and forwarded HTTPS scheme headers.
 | PATCH, DELETE | `/api/bookmarks/{id}` | Edit/delete a bookmark |
 | PATCH | `/api/bookmarks/{id}/hidden` | Set `{"hidden":true}` |
 | PATCH | `/api/bookmarks/reorder` | Set `{"ids":[2,1]}` for all bookmarks |
-| GET | `/api/bookmarks/alfred` | Alfred workflow JSON |
-| GET, PUT | `/api/bookmark-csv` | Separate Alfred-only CSV text |
+| GET, PUT | `/api/bookmark-csv` | Separate Raycast-only CSV text |
 
 Create/edit JSON uses `title` for the bookmark **name**, `url`, one optional
 `category_id`, and `hidden` (default false). Names must be nonblank and URLs must
@@ -111,7 +109,7 @@ success. This route remains behind the VoidAuth-protected ingress; there is no
 external-token category-delete endpoint. Deploy the updated backend with the new
 frontend; older backends do not register this DELETE route.
 
-Normal listing and Alfred exclude hidden links. Both accept
+Normal listing excludes hidden links unless given
 `?include_hidden=true`; hidden is a presentation flag, not authorization.
 The dashboard uses that option for management and filters hidden entries from
 normal display. Reorder payloads include all bookmarks exactly once, including
@@ -135,10 +133,9 @@ Example:
 {"title":"Calendar","url":"https://calendar.example.com","category_id":1,"hidden":false}
 ```
 
-Alfred returns `{"cache":{"seconds":3600},"items":[{"uid":"...","id":1,"title":"Calendar","arg":"https://calendar.example.com"}]}`.
-The title is the name alone, never a category/tag prefix. The additional CSV
+The additional CSV
 API accepts/returns `{"content":"..."}`. Rows contain `"name","URL"` and appear
-only in Alfred output; CSV is independent of normal bookmarks and not exposed
+only in Raycast output; CSV is independent of normal bookmarks and not exposed
 as another homepage organizing system. The Bookmarks toolbar's **Edit CSV** button
 opens a full-content, non-wrapping text editor backed by these GET/PUT routes.
 Editing and saving are unavailable until a valid text response has loaded; failed

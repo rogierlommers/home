@@ -77,7 +77,7 @@ export default function BookmarkCSV({ onClose, notify }) {
       busy={saving}
     >
       <p className="muted">
-        Additional bookmarks for Alfred and Raycast only. Your category bookmarks are not
+        Additional bookmarks for Raycast only. Your category bookmarks are not
         changed.
       </p>
       {csv.loading ? (

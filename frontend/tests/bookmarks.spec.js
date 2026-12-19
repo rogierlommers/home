@@ -240,14 +240,6 @@ test("CSV editor saves the full text through the API, preserves failed edits, an
   expect(
     await (await request.get("/api/bookmarks?include_hidden=true")).json(),
   ).toEqual(bookmarks);
-  const alfred = await (await request.get("/api/bookmarks/alfred")).json();
-  expect(
-    alfred.items.some(
-      (item) =>
-        item.title === `Edited, with comma ${suffix}` &&
-        item.arg === `https://edited.example/${suffix}`,
-    ),
-  ).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Edit CSV", exact: true }).click();
   await expect(editor).toHaveValue(edited);

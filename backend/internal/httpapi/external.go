@@ -23,7 +23,6 @@ func RegisterExternal(router gin.IRouter, svc *service.Service, cfg config.Confi
 	external.POST("/mail/send", bearer, h.sendExternalMail)
 	external.GET("/reading-list/rss", queryOrBearer, h.getExternalReadingListRSS)
 	external.GET("/bookmarks", bearer, h.listExternalBookmarks)
-	external.GET("/bookmarks/alfred", bearer, h.listExternalBookmarksAlfred)
 	external.GET("/bookmarks/raycast", bearer, h.listExternalBookmarksRaycast)
 }
 
@@ -114,19 +113,4 @@ func (h handlers) getExternalReadingListRSS(c *gin.Context) {
 // @Router /api/external/bookmarks [get]
 func (h handlers) listExternalBookmarks(c *gin.Context) {
 	h.listBookmarks(c)
-}
-
-// listExternalBookmarksAlfred godoc
-// @Summary List bookmarks in Alfred format using an API token
-// @Tags external
-// @Produce json
-// @Security ExternalBearerAuth
-// @Param include_hidden query bool false "Include hidden bookmarks"
-// @Success 200 {object} alfredBookmarksResponse
-// @Failure 401 {object} apiErrorResponse
-// @Failure 500 {object} apiErrorResponse
-// @Failure 503 {object} apiErrorResponse
-// @Router /api/external/bookmarks/alfred [get]
-func (h handlers) listExternalBookmarksAlfred(c *gin.Context) {
-	h.listBookmarksAlfred(c)
 }
