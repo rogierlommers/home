@@ -1,7 +1,13 @@
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import Services, { formatBytes, formatPercent, stateTone } from "./Services";
+import Services, {
+  appendLogLines,
+  formatBytes,
+  formatPercent,
+  formatRate,
+  stateTone,
+} from "./Services";
 
 const dialogPrototype = HTMLDialogElement.prototype;
 const originalShow = Object.getOwnPropertyDescriptor(
@@ -34,6 +40,7 @@ afterAll(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -73,6 +80,8 @@ const stats = {
       memory_limit_bytes: 2 * 2 ** 30,
       network_rx_bytes: 1536,
       network_tx_bytes: 10,
+      network_rx_bytes_per_second: 2048,
+      network_tx_bytes_per_second: 0,
       pids: 4,
     },
   },
@@ -102,6 +111,9 @@ test("formats percentages and picks a state tone", () => {
   expect(formatPercent(0)).toBe("0.0%");
   expect(formatPercent(12.34)).toBe("12.3%");
   expect(formatPercent(250.4)).toBe("250%");
+  expect(formatRate(2048)).toBe("2.0 KB/s");
+  expect(formatRate(0)).toBe("0 B/s");
+  expect(formatRate(undefined)).toBe("–");
   expect(stateTone({ state: "running" })).toBe("good");
   expect(stateTone({ state: "running", health: "unhealthy" })).toBe("bad");
   expect(stateTone({ state: "running", health: "starting" })).toBe("warn");
@@ -120,7 +132,8 @@ test("lists containers with their statistics and host totals", async () => {
   expect(within(web).getByText("8080→80/tcp")).toBeTruthy();
   expect(await within(web).findByText("12.3%")).toBeTruthy();
   expect(within(web).getByText("512 MB")).toBeTruthy();
-  expect(within(web).getByText("1.5 KB / 10 B")).toBeTruthy();
+  expect(within(web).getByText("2.0 KB/s / 0 B/s")).toBeTruthy();
+  expect(within(web).getByText("1.5 KB / 10 B total")).toBeTruthy();
   expect(within(web).getByRole("meter").getAttribute("aria-valuenow")).toBe(
     "25",
   );
@@ -139,7 +152,13 @@ test("lists containers with their statistics and host totals", async () => {
 });
 
 test("reads statistics once more when CPU usage is not measured yet", async () => {
-  const { cpu_percent: _, ...first } = stats.stats.aaa111;
+  const first = {
+    memory_usage_bytes: 512 * 2 ** 20,
+    memory_limit_bytes: 2 * 2 ** 30,
+    network_rx_bytes: 1536,
+    network_tx_bytes: 10,
+    pids: 4,
+  };
   let calls = 0;
   stubAPI({
     "/api/services/stats": () => {
@@ -153,11 +172,113 @@ test("reads statistics once more when CPU usage is not measured yet", async () =
   // Memory shows at once; CPU waits for the second reading.
   expect(await within(web).findByText("512 MB")).toBeTruthy();
   expect(within(web).queryByText("12.3%")).toBeNull();
+  expect(within(web).getByText("– / –")).toBeTruthy();
   expect(document.querySelector(".stat-tiles").textContent).not.toContain("%");
   expect(
     await within(web).findByText("12.3%", {}, { timeout: 3000 }),
   ).toBeTruthy();
   expect(calls).toBe(2);
+});
+
+test("refreshes when the section is shown again after a while", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  const fetch = stubAPI({
+    "/api/services/stats": () => json(stats),
+    "/api/services": () => json(overview),
+  });
+  const lists = () =>
+    fetch.mock.calls.filter(([path]) => path === "/api/services").length;
+  const { container } = render(
+    <div>
+      <Services />
+    </div>,
+  );
+  await screen.findByText("web");
+  expect(lists()).toBe(1);
+
+  // Hidden sections do not poll, however long they stay hidden.
+  container.firstChild.hidden = true;
+  vi.advanceTimersByTime(60_000);
+  expect(lists()).toBe(1);
+
+  // Shown again with stale numbers: refresh on the next check, not the next poll.
+  container.firstChild.hidden = false;
+  vi.advanceTimersByTime(1_000);
+  expect(lists()).toBe(2);
+
+  // Fresh numbers are left alone until the poll interval has passed.
+  vi.advanceTimersByTime(5_000);
+  expect(lists()).toBe(2);
+  vi.advanceTimersByTime(10_000);
+  expect(lists()).toBe(3);
+});
+
+test("appends new log lines without repeating the newest one", () => {
+  const at = (timestamp, text, stream = "stdout") => ({
+    stream,
+    timestamp,
+    text,
+  });
+  const shown = [at("T1", "one"), at("T2", "two"), at("T2", "three")];
+  const fresh = [
+    at("T2", "two"),
+    at("T2", "three"),
+    at("T2", "three", "stderr"),
+    at("T3", "four"),
+  ];
+  expect(appendLogLines(shown, fresh, "T2", 10).map((l) => l.text)).toEqual([
+    "one",
+    "two",
+    "three",
+    "three",
+    "four",
+  ]);
+  expect(appendLogLines(shown, fresh, "T2", 3).map((l) => l.text)).toEqual([
+    "three",
+    "three",
+    "four",
+  ]);
+  // Nothing new keeps the same array, so the view does not re-render.
+  expect(appendLogLines(shown, fresh.slice(0, 2), "T2", 10)).toBe(shown);
+});
+
+test("live logs only fetch lines since the newest one shown", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const first = {
+    stream: "stdout",
+    timestamp: "2026-12-20T10:00:00.5Z",
+    text: "started",
+  };
+  const second = {
+    stream: "stdout",
+    timestamp: "2026-12-20T10:00:04Z",
+    text: "request served",
+  };
+  const fetch = vi.fn(async (path) => {
+    if (path.startsWith("/api/services/stats")) return json(stats);
+    if (path.includes("/logs"))
+      return json({
+        lines: path.includes("since=") ? [first, second] : [first],
+      });
+    return json(overview);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  render(<Services />);
+  await user.click(await screen.findByRole("button", { name: "Logs of web" }));
+  await screen.findByText("started");
+  await user.click(screen.getByLabelText("Live"));
+
+  vi.advanceTimersByTime(3_000);
+  expect(await screen.findByText("request served")).toBeTruthy();
+  expect(screen.getAllByText("started").length).toBe(1);
+  const logCalls = fetch.mock.calls
+    .map(([path]) => path)
+    .filter((path) => path.includes("/logs"));
+  expect(logCalls).toEqual([
+    "/api/services/aaa111/logs?tail=200",
+    "/api/services/aaa111/logs?tail=200&since=2026-12-20T10%3A00%3A00.5Z",
+  ]);
 });
 
 test("explains why Docker is unreachable", async () => {

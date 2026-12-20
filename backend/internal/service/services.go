@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -16,59 +17,81 @@ const (
 	dockerLogsTimeout  = 20 * time.Second
 	// Matches the idle connections the Docker client keeps open.
 	dockerStatsConcurrency = 8
-	// Readings closer together than this share one CPU rate: the window is too
+	// Readings closer together than this share their rates: the window is too
 	// short to measure, and two open dashboards must not shorten each other's.
-	cpuMinWindow = 500 * time.Millisecond
+	rateMinWindow = 500 * time.Millisecond
 	// A rate over a longer gap than this would be a stale average, not current load.
-	cpuMaxWindow = time.Minute
+	rateMaxWindow = time.Minute
+	// One dashboard refresh asks for the list and the statistics at the same
+	// time; both use the same container list.
+	containerListTTL = 2 * time.Second
+	// The host's name, version, and size rarely change.
+	hostInfoTTL = 10 * time.Minute
 )
 
 // ServiceStats is a resource reading for one running container.
 type ServiceStats struct {
 	docker.Stats
-	// CPUPercent is nil until a recent earlier reading exists to measure against.
-	CPUPercent *float64
+	ServiceRates
 }
 
-// cpuTracker turns Docker's cumulative CPU counters into rates by remembering
-// each container's previous reading. Nothing samples in the background: the
-// window is simply the time between two requests for statistics.
-type cpuTracker struct {
+// ServiceRates are measured between two readings. Each is nil until a recent
+// earlier reading exists to measure against.
+type ServiceRates struct {
+	CPUPercent    *float64
+	NetworkRxRate *float64 // bytes per second
+	NetworkTxRate *float64 // bytes per second
+}
+
+// rateTracker turns Docker's cumulative counters into rates by remembering each
+// container's previous reading. Nothing samples in the background: the window
+// is simply the time between two requests for statistics.
+type rateTracker struct {
 	mu       sync.Mutex
-	readings map[string]cpuReading
+	readings map[string]trackedReading
 }
 
-type cpuReading struct {
-	sample  docker.CPUSample
-	at      time.Time
-	percent *float64
+type trackedReading struct {
+	stats docker.Stats
+	at    time.Time
+	rates ServiceRates
 }
 
-// percent returns the CPU rate since the container's previous reading, or nil
-// when there is none recent enough.
-func (t *cpuTracker) percent(id string, sample docker.CPUSample, now time.Time) *float64 {
+// rates returns the rates since the container's previous reading.
+func (t *rateTracker) rates(id string, stats docker.Stats, now time.Time) ServiceRates {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	previous, ok := t.readings[id]
 	age := now.Sub(previous.at)
-	if ok && age < cpuMinWindow {
-		return previous.percent
+	if ok && age < rateMinWindow {
+		return previous.rates
 	}
-	var percent *float64
-	if ok && age <= cpuMaxWindow {
-		if value, known := docker.CPUPercent(previous.sample, sample); known {
-			percent = &value
+	var rates ServiceRates
+	if ok && age <= rateMaxWindow {
+		if value, known := docker.CPUPercent(previous.stats.CPU, stats.CPU); known {
+			rates.CPUPercent = &value
 		}
+		rates.NetworkRxRate = byteRate(previous.stats.NetworkRx, stats.NetworkRx, age)
+		rates.NetworkTxRate = byteRate(previous.stats.NetworkTx, stats.NetworkTx, age)
 	}
 	if t.readings == nil {
-		t.readings = map[string]cpuReading{}
+		t.readings = map[string]trackedReading{}
 	}
-	t.readings[id] = cpuReading{sample: sample, at: now, percent: percent}
-	return percent
+	t.readings[id] = trackedReading{stats: stats, at: now, rates: rates}
+	return rates
+}
+
+// byteRate is nil when the counter went backwards because the container restarted.
+func byteRate(previous, current uint64, elapsed time.Duration) *float64 {
+	if current < previous {
+		return nil
+	}
+	rate := float64(current-previous) / elapsed.Seconds()
+	return &rate
 }
 
 // forget drops containers that are no longer running.
-func (t *cpuTracker) forget(running map[string]bool) {
+func (t *rateTracker) forget(running map[string]bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for id := range t.readings {
@@ -76,6 +99,51 @@ func (t *cpuTracker) forget(running map[string]bool) {
 			delete(t.readings, id)
 		}
 	}
+}
+
+// dockerCache holds the answers that several requests of one dashboard refresh share.
+type dockerCache struct {
+	mu           sync.Mutex
+	containers   []docker.Container
+	containersAt time.Time
+	host         *docker.Host
+	hostAt       time.Time
+}
+
+// listContainers returns the container list, reusing one that is at most
+// containerListTTL old. Concurrent callers wait for a single Docker request.
+func (s *Service) listContainers(ctx context.Context) ([]docker.Container, error) {
+	cache := &s.dockerCache
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.containers == nil || time.Since(cache.containersAt) > containerListTTL {
+		containers, err := s.docker.ListContainers(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if containers == nil {
+			containers = []docker.Container{}
+		}
+		cache.containers, cache.containersAt = containers, time.Now()
+	}
+	// Callers sort the list, so each gets a copy.
+	return slices.Clone(cache.containers), nil
+}
+
+// hostInfo returns the Docker host's facts, asking the daemon at most once per hostInfoTTL.
+func (s *Service) hostInfo(ctx context.Context) (*docker.Host, error) {
+	cache := &s.dockerCache
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.host == nil || time.Since(cache.hostAt) > hostInfoTTL {
+		host, err := s.docker.Info(ctx)
+		if err != nil {
+			return nil, err
+		}
+		cache.host, cache.hostAt = &host, time.Now()
+	}
+	host := *cache.host
+	return &host, nil
 }
 
 // ServicesOverview lists the containers on the Docker host.
@@ -89,7 +157,7 @@ func (s *Service) ListServices(ctx context.Context) (ServicesOverview, error) {
 	ctx, cancel := context.WithTimeout(ctx, dockerListTimeout)
 	defer cancel()
 
-	containers, err := s.docker.ListContainers(ctx)
+	containers, err := s.listContainers(ctx)
 	if err != nil {
 		return ServicesOverview{}, err
 	}
@@ -102,8 +170,8 @@ func (s *Service) ListServices(ctx context.Context) (ServicesOverview, error) {
 
 	overview := ServicesOverview{Containers: containers}
 	// Host facts are a bonus: a restricted socket proxy may only allow container routes.
-	if host, err := s.docker.Info(ctx); err == nil {
-		overview.Host = &host
+	if host, err := s.hostInfo(ctx); err == nil {
+		overview.Host = host
 	} else {
 		slog.Debug("docker host info unavailable", "error", err)
 	}
@@ -112,12 +180,12 @@ func (s *Service) ListServices(ctx context.Context) (ServicesOverview, error) {
 
 // ListServiceStats takes a resource reading for every running container, keyed by container ID.
 // Containers that stop or fail mid-reading are left out rather than failing the whole request.
-// CPU usage is measured between calls, so the first reading of a container has none.
+// Rates are measured between calls, so the first reading of a container has none.
 func (s *Service) ListServiceStats(ctx context.Context) (map[string]ServiceStats, error) {
 	ctx, cancel := context.WithTimeout(ctx, dockerStatsTimeout)
 	defer cancel()
 
-	containers, err := s.docker.ListContainers(ctx)
+	containers, err := s.listContainers(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -144,20 +212,21 @@ func (s *Service) ListServiceStats(ctx context.Context) (map[string]ServiceStats
 				slog.Debug("docker stats unavailable", "container", id, "error", err)
 				return
 			}
-			percent := s.cpu.percent(id, reading.CPU, time.Now())
+			rates := s.rates.rates(id, reading, time.Now())
 			mu.Lock()
-			stats[id] = ServiceStats{Stats: reading, CPUPercent: percent}
+			stats[id] = ServiceStats{Stats: reading, ServiceRates: rates}
 			mu.Unlock()
 		}(container.ID)
 	}
 	wg.Wait()
-	s.cpu.forget(running)
+	s.rates.forget(running)
 	return stats, nil
 }
 
-// ServiceLogs returns the most recent log lines of one container.
-func (s *Service) ServiceLogs(ctx context.Context, id string, tail int) ([]docker.LogLine, error) {
+// ServiceLogs returns the most recent log lines of one container. A non-zero
+// since limits them to lines written at or after that time.
+func (s *Service) ServiceLogs(ctx context.Context, id string, tail int, since time.Time) ([]docker.LogLine, error) {
 	ctx, cancel := context.WithTimeout(ctx, dockerLogsTimeout)
 	defer cancel()
-	return s.docker.Logs(ctx, id, tail)
+	return s.docker.Logs(ctx, id, tail, since)
 }

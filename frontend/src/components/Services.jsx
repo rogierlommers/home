@@ -12,6 +12,8 @@ import {
 } from "./UI";
 
 const POLL_MS = 15_000;
+// How often to check whether the section is on screen and due for a refresh.
+const VISIBLE_CHECK_MS = 1_000;
 const LIVE_LOG_MS = 3_000;
 // CPU usage is measured between two readings; the server wants them at least half a second apart.
 const CPU_WINDOW_MS = 1_000;
@@ -32,6 +34,10 @@ export function formatBytes(value) {
 export function formatPercent(value) {
   if (!Number.isFinite(value)) return "–";
   return `${value.toFixed(value >= 100 ? 0 : 1)}%`;
+}
+
+export function formatRate(value) {
+  return Number.isFinite(value) && value >= 0 ? `${formatBytes(value)}/s` : "–";
 }
 
 // One word for the dot colour; the visible label always spells the state out.
@@ -73,6 +79,18 @@ function logTime(value) {
     : date.toLocaleTimeString(undefined, { hour12: false });
 }
 
+// Docker returns lines written at or after `since`, so the newest line already
+// shown comes back again: drop what is already there at that exact time.
+export function appendLogLines(lines, fresh, since, limit) {
+  const same = (a, b) =>
+    a.timestamp === b.timestamp && a.stream === b.stream && a.text === b.text;
+  const shown = lines.filter((line) => line.timestamp === since);
+  const added = fresh.filter(
+    (line) => line.timestamp !== since || !shown.some((old) => same(old, line)),
+  );
+  return added.length ? [...lines, ...added].slice(-limit) : lines;
+}
+
 function Logs({ container, onClose }) {
   const [tail, setTail] = useState(200);
   const [live, setLive] = useState(false);
@@ -82,6 +100,8 @@ function Logs({ container, onClose }) {
   const [error, setError] = useState("");
   const controller = useRef();
   const output = useRef();
+  // The newest timestamp on screen; live updates only ask for lines from then on.
+  const newest = useRef("");
   // Keep following new output only while the reader is already at the bottom.
   const pinned = useRef(true);
 
@@ -91,13 +111,21 @@ function Logs({ container, onClose }) {
       const current = new AbortController();
       controller.current = current;
       if (!quiet) setLoading(true);
+      // A manual refresh reloads everything; a live update only fetches what is new.
+      const since = quiet ? newest.current : "";
+      const query = since ? `&since=${encodeURIComponent(since)}` : "";
       try {
         const body = await api(
-          `/api/services/${encodeURIComponent(container.id)}/logs?tail=${tail}`,
+          `/api/services/${encodeURIComponent(container.id)}/logs?tail=${tail}${query}`,
           { signal: current.signal },
         );
         if (current.signal.aborted) return;
-        setLines(Array.isArray(body?.lines) ? body.lines : []);
+        const fresh = Array.isArray(body?.lines) ? body.lines : [];
+        newest.current =
+          fresh.findLast((line) => line.timestamp)?.timestamp ?? since;
+        setLines((shown) =>
+          since ? appendLogLines(shown, fresh, since, tail) : fresh,
+        );
         setError("");
       } catch (failure) {
         if (!current.signal.aborted) setError(failure.message);
@@ -204,11 +232,13 @@ export default function Services() {
   const [logsFor, setLogsFor] = useState(null);
   const controller = useRef();
   const root = useRef();
+  const loadedAt = useRef(0);
 
   const load = useCallback(async (quiet = false) => {
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
+    loadedAt.current = Date.now();
     const options = { signal: current.signal };
     if (!quiet) setLoading(true);
     const readStats = async () => {
@@ -248,12 +278,13 @@ export default function Services() {
   useEffect(() => {
     load();
     // Sections stay mounted when hidden; only poll the one being looked at.
+    // Checking often means coming back to it refreshes stale numbers right away.
     const timer = setInterval(() => {
       const visible =
         document.visibilityState === "visible" &&
         !root.current?.closest("[hidden]");
-      if (visible) load(true);
-    }, POLL_MS);
+      if (visible && Date.now() - loadedAt.current >= POLL_MS) load(true);
+    }, VISIBLE_CHECK_MS);
     return () => {
       clearInterval(timer);
       controller.current?.abort();
@@ -390,9 +421,20 @@ export default function Services() {
                         )}
                       </td>
                       <td data-label="Network in / out">
-                        {reading
-                          ? `${formatBytes(reading.network_rx_bytes)} / ${formatBytes(reading.network_tx_bytes)}`
-                          : "–"}
+                        {reading ? (
+                          <>
+                            {formatRate(reading.network_rx_bytes_per_second)}
+                            {" / "}
+                            {formatRate(reading.network_tx_bytes_per_second)}
+                            <span className="service-meta">
+                              {formatBytes(reading.network_rx_bytes)}
+                              {" / "}
+                              {formatBytes(reading.network_tx_bytes)} total
+                            </span>
+                          </>
+                        ) : (
+                          "–"
+                        )}
                       </td>
                       <td className="service-actions">
                         <Button

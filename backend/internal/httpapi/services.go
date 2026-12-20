@@ -46,7 +46,10 @@ type serviceStatsResponse struct {
 	MemoryLimitBytes uint64   `json:"memory_limit_bytes"`
 	NetworkRxBytes   uint64   `json:"network_rx_bytes"`
 	NetworkTxBytes   uint64   `json:"network_tx_bytes"`
-	PIDs             uint64   `json:"pids"`
+	// The network rates are absent whenever cpu_percent can be.
+	NetworkRxBytesPerSecond *float64 `json:"network_rx_bytes_per_second,omitempty"`
+	NetworkTxBytesPerSecond *float64 `json:"network_tx_bytes_per_second,omitempty"`
+	PIDs                    uint64   `json:"pids"`
 }
 
 type servicesStatsResponse struct {
@@ -138,12 +141,14 @@ func (h handlers) listServiceStats(c *gin.Context) {
 	resp := servicesStatsResponse{Stats: make(map[string]serviceStatsResponse, len(stats))}
 	for id, reading := range stats {
 		resp.Stats[id] = serviceStatsResponse{
-			CPUPercent:       reading.CPUPercent,
-			MemoryUsageBytes: reading.MemoryUsage,
-			MemoryLimitBytes: reading.MemoryLimit,
-			NetworkRxBytes:   reading.NetworkRx,
-			NetworkTxBytes:   reading.NetworkTx,
-			PIDs:             reading.PIDs,
+			CPUPercent:              reading.CPUPercent,
+			MemoryUsageBytes:        reading.MemoryUsage,
+			MemoryLimitBytes:        reading.MemoryLimit,
+			NetworkRxBytes:          reading.NetworkRx,
+			NetworkTxBytes:          reading.NetworkTx,
+			NetworkRxBytesPerSecond: reading.NetworkRxRate,
+			NetworkTxBytesPerSecond: reading.NetworkTxRate,
+			PIDs:                    reading.PIDs,
 		}
 	}
 	c.JSON(http.StatusOK, resp)
@@ -151,11 +156,12 @@ func (h handlers) listServiceStats(c *gin.Context) {
 
 // getServiceLogs godoc
 // @Summary Recent log lines of one container
-// @Description The last lines of stdout and stderr, oldest first, with terminal escape sequences removed.
+// @Description The last lines of stdout and stderr, oldest first, with terminal escape sequences removed. With since, only lines written at or after that time, so a line stamped exactly since is returned again.
 // @Tags services
 // @Produce json
 // @Param id path string true "Container ID or name"
 // @Param tail query int false "Number of lines, 1-2000 (default 200)"
+// @Param since query string false "RFC 3339 time; only return lines written at or after it"
 // @Success 200 {object} serviceLogsResponse
 // @Failure 400 {object} apiErrorResponse
 // @Failure 404 {object} apiErrorResponse
@@ -172,7 +178,16 @@ func (h handlers) getServiceLogs(c *gin.Context) {
 		}
 		tail = parsed
 	}
-	lines, err := h.svc.ServiceLogs(c.Request.Context(), c.Param("id"), tail)
+	var since time.Time
+	if raw := c.Query("since"); raw != "" {
+		parsed, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, apiErrorResponse{Error: "since must be an RFC 3339 time"})
+			return
+		}
+		since = parsed
+	}
+	lines, err := h.svc.ServiceLogs(c.Request.Context(), c.Param("id"), tail, since)
 	if err != nil {
 		dockerError(c, "load service logs", err)
 		return

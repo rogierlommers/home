@@ -119,11 +119,12 @@ func TestServicesHandlers(t *testing.T) {
 	}
 
 	for path, want := range map[string]int{
-		"/api/services/unknown/logs":            http.StatusNotFound,
-		"/api/services/bad%20id/logs":           http.StatusBadRequest,
-		"/api/services/running1/logs?tail=0":    http.StatusBadRequest,
-		"/api/services/running1/logs?tail=abc":  http.StatusBadRequest,
-		"/api/services/running1/logs?tail=2001": http.StatusBadRequest,
+		"/api/services/unknown/logs":             http.StatusNotFound,
+		"/api/services/bad%20id/logs":            http.StatusBadRequest,
+		"/api/services/running1/logs?tail=0":     http.StatusBadRequest,
+		"/api/services/running1/logs?tail=abc":   http.StatusBadRequest,
+		"/api/services/running1/logs?tail=2001":  http.StatusBadRequest,
+		"/api/services/running1/logs?since=noon": http.StatusBadRequest,
 	} {
 		if rec := performJSONRequest(router, http.MethodGet, path, ""); rec.Code != want {
 			t.Errorf("GET %s status = %d, want %d body=%s", path, rec.Code, want, rec.Body.String())

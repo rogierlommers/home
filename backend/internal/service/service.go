@@ -13,14 +13,15 @@ import (
 
 // Service contains application use-cases.
 type Service struct {
-	store      repository.Store
-	mailer     mailer.Sender
-	mailQueue  chan mailTask
-	done       chan struct{}
-	cfg        config.Config
-	httpClient *http.Client
-	docker     *docker.Client
-	cpu        cpuTracker
+	store       repository.Store
+	mailer      mailer.Sender
+	mailQueue   chan mailTask
+	done        chan struct{}
+	cfg         config.Config
+	httpClient  *http.Client
+	docker      *docker.Client
+	rates       rateTracker
+	dockerCache dockerCache
 }
 
 type mailTask struct {
