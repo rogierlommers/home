@@ -20,6 +20,7 @@ type Service struct {
 	cfg        config.Config
 	httpClient *http.Client
 	docker     *docker.Client
+	cpu        cpuTracker
 }
 
 type mailTask struct {

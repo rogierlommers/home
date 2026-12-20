@@ -71,12 +71,11 @@ func TestListContainers(t *testing.T) {
 
 func TestContainerStatsMatchesDockerArithmetic(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/containers/abc/stats" || r.URL.Query().Get("stream") != "false" {
+		if r.URL.Path != "/containers/abc/stats" || r.URL.Query().Get("stream") != "false" || r.URL.Query().Get("one-shot") != "true" {
 			t.Errorf("unexpected request %s", r.URL)
 		}
 		_, _ = w.Write([]byte(`{
 			"cpu_stats":{"cpu_usage":{"total_usage":300},"system_cpu_usage":2000,"online_cpus":4},
-			"precpu_stats":{"cpu_usage":{"total_usage":100},"system_cpu_usage":1000},
 			"memory_stats":{"usage":1000,"limit":4000,"stats":{"inactive_file":250}},
 			"pids_stats":{"current":7},
 			"networks":{"eth0":{"rx_bytes":10,"tx_bytes":20},"eth1":{"rx_bytes":1,"tx_bytes":2}}
@@ -86,18 +85,31 @@ func TestContainerStatsMatchesDockerArithmetic(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ContainerStats() error = %v", err)
 	}
-	want := Stats{CPUPercent: 80, MemoryUsage: 750, MemoryLimit: 4000, NetworkRx: 11, NetworkTx: 22, PIDs: 7}
+	cpu := CPUSample{ContainerUsage: 300, SystemUsage: 2000, CPUs: 4}
+	want := Stats{CPU: cpu, MemoryUsage: 750, MemoryLimit: 4000, NetworkRx: 11, NetworkTx: 22, PIDs: 7}
 	if stats != want {
 		t.Fatalf("stats = %+v, want %+v", stats, want)
 	}
 }
 
-func TestStatsWithoutPreviousSampleReportsZeroCPU(t *testing.T) {
-	var raw statsResponse
-	raw.CPUStats.CPUUsage.TotalUsage = 500
-	raw.CPUStats.SystemCPUUsage = 0
-	if got := raw.stats().CPUPercent; got != 0 {
-		t.Fatalf("CPUPercent = %v, want 0", got)
+func TestCPUPercentMatchesDockerArithmetic(t *testing.T) {
+	previous := CPUSample{ContainerUsage: 100, SystemUsage: 1000, CPUs: 4}
+	current := CPUSample{ContainerUsage: 300, SystemUsage: 2000, CPUs: 4}
+	if got, ok := CPUPercent(previous, current); !ok || got != 80 {
+		t.Fatalf("CPUPercent() = %v, %v, want 80, true", got, ok)
+	}
+	if got, ok := CPUPercent(previous, CPUSample{ContainerUsage: 100, SystemUsage: 2000, CPUs: 4}); !ok || got != 0 {
+		t.Fatalf("idle CPUPercent() = %v, %v, want 0, true", got, ok)
+	}
+	for name, sample := range map[string]CPUSample{
+		"no host counter":     {ContainerUsage: 300, CPUs: 4},
+		"host counter stuck":  {ContainerUsage: 300, SystemUsage: 1000, CPUs: 4},
+		"container restarted": {ContainerUsage: 50, SystemUsage: 2000, CPUs: 4},
+		"no cpu count":        {ContainerUsage: 300, SystemUsage: 2000},
+	} {
+		if _, ok := CPUPercent(previous, sample); ok {
+			t.Errorf("%s: CPUPercent() reported a rate", name)
+		}
 	}
 }
 

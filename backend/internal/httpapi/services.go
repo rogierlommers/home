@@ -40,12 +40,13 @@ type servicesResponse struct {
 }
 
 type serviceStatsResponse struct {
-	CPUPercent       float64 `json:"cpu_percent"`
-	MemoryUsageBytes uint64  `json:"memory_usage_bytes"`
-	MemoryLimitBytes uint64  `json:"memory_limit_bytes"`
-	NetworkRxBytes   uint64  `json:"network_rx_bytes"`
-	NetworkTxBytes   uint64  `json:"network_tx_bytes"`
-	PIDs             uint64  `json:"pids"`
+	// Absent until a second reading gives a window to measure CPU usage over.
+	CPUPercent       *float64 `json:"cpu_percent,omitempty"`
+	MemoryUsageBytes uint64   `json:"memory_usage_bytes"`
+	MemoryLimitBytes uint64   `json:"memory_limit_bytes"`
+	NetworkRxBytes   uint64   `json:"network_rx_bytes"`
+	NetworkTxBytes   uint64   `json:"network_tx_bytes"`
+	PIDs             uint64   `json:"pids"`
 }
 
 type servicesStatsResponse struct {

@@ -138,6 +138,28 @@ test("lists containers with their statistics and host totals", async () => {
   expect(tiles).toContain("nas");
 });
 
+test("reads statistics once more when CPU usage is not measured yet", async () => {
+  const { cpu_percent: _, ...first } = stats.stats.aaa111;
+  let calls = 0;
+  stubAPI({
+    "/api/services/stats": () => {
+      calls += 1;
+      return json(calls === 1 ? { stats: { aaa111: first } } : stats);
+    },
+    "/api/services": () => json(overview),
+  });
+  render(<Services />);
+  const web = (await screen.findByText("web")).closest("tr");
+  // Memory shows at once; CPU waits for the second reading.
+  expect(await within(web).findByText("512 MB")).toBeTruthy();
+  expect(within(web).queryByText("12.3%")).toBeNull();
+  expect(document.querySelector(".stat-tiles").textContent).not.toContain("%");
+  expect(
+    await within(web).findByText("12.3%", {}, { timeout: 3000 }),
+  ).toBeTruthy();
+  expect(calls).toBe(2);
+});
+
 test("explains why Docker is unreachable", async () => {
   stubAPI({
     "/api/services": () =>

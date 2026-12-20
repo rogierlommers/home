@@ -13,6 +13,8 @@ import {
 
 const POLL_MS = 15_000;
 const LIVE_LOG_MS = 3_000;
+// CPU usage is measured between two readings; the server wants them at least half a second apart.
+const CPU_WINDOW_MS = 1_000;
 const TAIL_OPTIONS = [100, 200, 500, 1000];
 
 export function formatBytes(value) {
@@ -182,9 +184,7 @@ function Logs({ container, onClose }) {
               className={`log-line ${line.stream === "stderr" ? "is-stderr" : ""}`}
             >
               {timestamps && line.timestamp && (
-                <time dateTime={line.timestamp}>
-                  {logTime(line.timestamp)}
-                </time>
+                <time dateTime={line.timestamp}>{logTime(line.timestamp)}</time>
               )}
               <span>{line.text}</span>
             </div>
@@ -211,15 +211,25 @@ export default function Services() {
     controller.current = current;
     const options = { signal: current.signal };
     if (!quiet) setLoading(true);
-    // The list is quick; statistics take Docker about a second, so they fill in after.
-    const reading = api("/api/services/stats", options).then(
-      (body) => {
-        if (!current.signal.aborted) setStats(body?.stats ?? {});
-      },
-      () => {
+    const readStats = async () => {
+      const body = await api("/api/services/stats", options);
+      if (current.signal.aborted) return false;
+      const next = body?.stats ?? {};
+      setStats(next);
+      return Object.values(next).some(
+        (item) => !Number.isFinite(item?.cpu_percent),
+      );
+    };
+    // The first reading after a pause has no CPU usage yet: read once more for it.
+    const reading = readStats()
+      .then(async (missingCPU) => {
+        if (!missingCPU) return;
+        await new Promise((resolve) => setTimeout(resolve, CPU_WINDOW_MS));
+        if (!current.signal.aborted) await readStats();
+      })
+      .catch(() => {
         /* The list request reports the failure. */
-      },
-    );
+      });
     try {
       const body = await api("/api/services", options);
       if (current.signal.aborted) return;
@@ -253,7 +263,10 @@ export default function Services() {
   const { host, containers } = overview;
   const running = containers.filter((item) => item.state === "running");
   const readings = running.map((item) => stats[item.id]).filter(Boolean);
-  const totalCPU = readings.reduce((sum, item) => sum + item.cpu_percent, 0);
+  const cpuReadings = readings
+    .map((item) => item.cpu_percent)
+    .filter(Number.isFinite);
+  const totalCPU = cpuReadings.reduce((sum, value) => sum + value, 0);
   const totalMemory = readings.reduce(
     (sum, item) => sum + item.memory_usage_bytes,
     0,
@@ -285,7 +298,7 @@ export default function Services() {
             <div className="stat-tile">
               <dt>CPU</dt>
               <dd>
-                {hasReadings ? formatPercent(totalCPU) : "–"}
+                {cpuReadings.length > 0 ? formatPercent(totalCPU) : "–"}
                 {host?.cpus > 0 && (
                   <small>
                     {" "}
