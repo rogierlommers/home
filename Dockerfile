@@ -42,6 +42,9 @@ ENV HTTP_BIND_ADDR=0.0.0.0:3000 \
     SQLITE_PATH=/data/home.db \
     STORAGE_UPLOAD_DIR=/data/uploads
 EXPOSE 3000
+# Probes the public /api/health route on whatever port HTTP_BIND_ADDR names.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${HTTP_BIND_ADDR##*:}/api/health" || exit 1
 # The entrypoint starts as root only to read the Docker socket's group, then
 # drops to the app user (10001) before home starts.
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
