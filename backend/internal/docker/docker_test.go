@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func frame(stream byte, payload string) string {
@@ -122,13 +123,13 @@ func TestLogsDemultiplexesStreamsAndStripsEscapes(t *testing.T) {
 		frame(1, "no timestamp here")
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
-		if r.URL.Path != "/containers/web/logs" || query.Get("tail") != "50" || query.Get("stdout") != "true" || query.Get("stderr") != "true" {
+		if r.URL.Path != "/containers/web/logs" || query.Get("tail") != "50" || query.Get("stdout") != "true" || query.Get("stderr") != "true" || query.Has("since") {
 			t.Errorf("unexpected request %s", r.URL)
 		}
 		w.Header().Set("Content-Type", "application/vnd.docker.multiplexed-stream")
 		_, _ = w.Write([]byte(body))
 	})
-	lines, err := client.Logs(context.Background(), "web", 50)
+	lines, err := client.Logs(context.Background(), "web", 50, time.Time{})
 	if err != nil {
 		t.Fatalf("Logs() error = %v", err)
 	}
@@ -160,12 +161,25 @@ func TestLogsDemultiplexesStreamsAndStripsEscapes(t *testing.T) {
 	}
 }
 
+func TestLogsSincePassesNanosecondPrecision(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("since"); got != "1798020000.000000500" {
+			t.Errorf("since = %q, want 1798020000.000000500", got)
+		}
+		w.Header().Set("Content-Type", "application/vnd.docker.raw-stream")
+	})
+	since := time.Unix(1798020000, 500)
+	if _, err := client.Logs(context.Background(), "web", 10, since); err != nil {
+		t.Fatalf("Logs() error = %v", err)
+	}
+}
+
 func TestLogsReadsRawTTYStreams(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/vnd.docker.raw-stream")
 		_, _ = w.Write([]byte("2026-12-20T10:00:00Z one\r\n2026-12-20T10:00:01Z two\r\n"))
 	})
-	lines, err := client.Logs(context.Background(), "tty", 10)
+	lines, err := client.Logs(context.Background(), "tty", 10, time.Time{})
 	if err != nil {
 		t.Fatalf("Logs() error = %v", err)
 	}
@@ -179,7 +193,7 @@ func TestLogsDetectsUnlabelledMultiplexedStreams(t *testing.T) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		_, _ = w.Write([]byte(frame(2, "old daemon\n")))
 	})
-	lines, err := client.Logs(context.Background(), "old", 10)
+	lines, err := client.Logs(context.Background(), "old", 10, time.Time{})
 	if err != nil || len(lines) != 1 || lines[0].Stream != "stderr" || lines[0].Text != "old daemon" {
 		t.Fatalf("lines = %+v, err = %v", lines, err)
 	}
@@ -190,7 +204,7 @@ func TestInvalidContainerReferencesNeverReachDocker(t *testing.T) {
 		t.Error("request reached the daemon")
 	})
 	for _, id := range []string{"", "../info", "a/b", "a?b=c", "a b", ".hidden", strings.Repeat("a", 129)} {
-		if _, err := client.Logs(context.Background(), id, 10); !errors.Is(err, ErrInvalidID) {
+		if _, err := client.Logs(context.Background(), id, 10, time.Time{}); !errors.Is(err, ErrInvalidID) {
 			t.Errorf("Logs(%q) error = %v, want ErrInvalidID", id, err)
 		}
 		if _, err := client.ContainerStats(context.Background(), id); !errors.Is(err, ErrInvalidID) {
@@ -209,7 +223,7 @@ func TestErrorsAreClassified(t *testing.T) {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"message":"blocked by proxy"}`))
 	})
-	if _, err := client.Logs(context.Background(), "missing", 10); !errors.Is(err, ErrNotFound) {
+	if _, err := client.Logs(context.Background(), "missing", 10, time.Time{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing container error = %v, want ErrNotFound", err)
 	}
 	_, err := client.ListContainers(context.Background())

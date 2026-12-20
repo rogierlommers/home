@@ -297,19 +297,25 @@ three routes are dashboard routes behind VoidAuth; none is public or token-based
 | --- | --- | --- |
 | GET | `/api/services` | `containers` (running first, then by name) and optional `host` facts |
 | GET | `/api/services/stats` | `stats` keyed by container ID, running containers only |
-| GET | `/api/services/{id}/logs?tail=200` | `lines` of stdout/stderr, oldest first |
+| GET | `/api/services/{id}/logs?tail=200&since=…` | `lines` of stdout/stderr, oldest first |
 
 Each container has `id`, `name`, `image`, `state`, Docker's human-readable
 `status`, `health` when it has a health check, `created_at`, published `ports`,
 and its Compose `project`/`service` when started by Compose. Statistics are
 `cpu_percent` (100 is one full core, as in `docker stats`), `memory_usage_bytes`
 excluding reclaimable page cache, `memory_limit_bytes`, cumulative
-`network_rx_bytes`/`network_tx_bytes`, and `pids`. CPU usage is measured between
-two requests for statistics, with nothing sampling in the background, so
-`cpu_percent` is absent on a container's first reading and after more than a
-minute without requests; the dashboard then reads once more a second later. A
-container that fails mid-reading is left out. Log lines carry `stream`, `text`, and a `timestamp` when
-Docker supplied one. `tail` accepts 1–2000 and at most 4 MiB is read. Terminal
+`network_rx_bytes`/`network_tx_bytes`, their rates
+`network_rx_bytes_per_second`/`network_tx_bytes_per_second`, and `pids`. CPU usage
+and the network rates are measured between two requests for statistics, with
+nothing sampling in the background, so they are absent on a container's first
+reading and after more than a minute without requests; the dashboard then reads
+once more a second later. A container that fails mid-reading is left out. The
+container list is reused for two seconds and the host facts for ten minutes, so
+one dashboard refresh asks Docker for each only once. Log lines carry `stream`, `text`, and a `timestamp` when
+Docker supplied one. `tail` accepts 1–2000 and at most 4 MiB is read. `since` is
+an optional RFC 3339 time that limits the result to lines written at or after it;
+a line stamped exactly `since` is returned again, so the live log view drops the
+ones it already shows. Terminal
 escape sequences are removed, and container names, images and log text are
 rendered as text, never HTML. The dashboard refreshes the list every 15 seconds
 while the section is visible; the log viewer's Live mode re-reads every 3 seconds.

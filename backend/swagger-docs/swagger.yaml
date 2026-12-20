@@ -225,6 +225,8 @@ definitions:
   httpapi.serviceStatsResponse:
     properties:
       cpu_percent:
+        description: Absent until a second reading gives a window to measure CPU usage
+          over.
         type: number
       memory_limit_bytes:
         type: integer
@@ -232,8 +234,13 @@ definitions:
         type: integer
       network_rx_bytes:
         type: integer
+      network_rx_bytes_per_second:
+        description: The network rates are absent whenever cpu_percent can be.
+        type: number
       network_tx_bytes:
         type: integer
+      network_tx_bytes_per_second:
+        type: number
       pids:
         type: integer
     type: object
@@ -1094,7 +1101,8 @@ paths:
   /api/services/{id}/logs:
     get:
       description: The last lines of stdout and stderr, oldest first, with terminal
-        escape sequences removed.
+        escape sequences removed. With since, only lines written at or after that
+        time, so a line stamped exactly since is returned again.
       parameters:
       - description: Container ID or name
         in: path
@@ -1105,6 +1113,10 @@ paths:
         in: query
         name: tail
         type: integer
+      - description: RFC 3339 time; only return lines written at or after it
+        in: query
+        name: since
+        type: string
       produces:
       - application/json
       responses:

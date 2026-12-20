@@ -370,19 +370,26 @@ func (r statsResponse) stats() Stats {
 }
 
 // Logs returns the last tail lines of a container's stdout and stderr, oldest first.
-func (c *Client) Logs(ctx context.Context, id string, tail int) ([]LogLine, error) {
+// A non-zero since limits them to lines written at or after that time, so a line
+// stamped exactly since is returned again.
+func (c *Client) Logs(ctx context.Context, id string, tail int, since time.Time) ([]LogLine, error) {
 	if !ValidID(id) {
 		return nil, ErrInvalidID
 	}
 	if tail <= 0 || tail > MaxLogTail {
 		tail = MaxLogTail
 	}
-	resp, err := c.get(ctx, "/containers/"+id+"/logs", url.Values{
+	query := url.Values{
 		"stdout":     {"true"},
 		"stderr":     {"true"},
 		"timestamps": {"true"},
 		"tail":       {strconv.Itoa(tail)},
-	})
+	}
+	if !since.IsZero() {
+		// Docker takes UNIX seconds with an optional nanosecond fraction.
+		query.Set("since", fmt.Sprintf("%d.%09d", since.Unix(), since.Nanosecond()))
+	}
+	resp, err := c.get(ctx, "/containers/"+id+"/logs", query)
 	if err != nil {
 		return nil, err
 	}
