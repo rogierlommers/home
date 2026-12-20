@@ -315,7 +315,8 @@ while the section is visible; the log viewer's Live mode re-reads every 3 second
 `DOCKER_HOST` selects the daemon (default `unix:///var/run/docker.sock`;
 `tcp://host:port` and `http(s)://host:port` also work). When Docker cannot be
 reached the routes return `503` with the reason: no socket at that path, or
-permission denied because the container user lacks the socket's group. Other
+permission denied because the container user lacks the socket's group (the image
+adds that group automatically at startup unless you override its user). Other
 Docker failures return `502`, an unknown container `404`, and a malformed ID or
 `tail` `400`.
 

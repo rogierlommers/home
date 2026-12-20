@@ -30,16 +30,18 @@ FROM backend-test AS backend-build
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.appBuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" -o /out/home ./cmd/home
 
 FROM alpine:3.25 AS runtime
-RUN apk add --no-cache ca-certificates tzdata && \
+RUN apk add --no-cache ca-certificates tzdata setpriv && \
     addgroup -g 10001 -S app && adduser -u 10001 -S -G app app && \
     mkdir -p /data/uploads && chown -R app:app /data
 WORKDIR /app
 COPY --from=backend-build /out/home /app/home
 COPY backend/swagger-docs/ /app/swagger-docs/
 COPY LICENSE /app/LICENSE
+COPY --chmod=755 docker-entrypoint.sh /app/docker-entrypoint.sh
 ENV HTTP_BIND_ADDR=0.0.0.0:3000 \
     SQLITE_PATH=/data/home.db \
     STORAGE_UPLOAD_DIR=/data/uploads
 EXPOSE 3000
-USER app
-ENTRYPOINT ["/app/home"]
+# The entrypoint starts as root only to read the Docker socket's group, then
+# drops to the app user (10001) before home starts.
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

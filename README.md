@@ -107,17 +107,19 @@ docker run --rm --name home --publish 127.0.0.1:3000:3000 \
   --mount type=volume,source=home-data,target=/data home:local
 ```
 
-The runtime uses UID/GID `10001`, includes CA certificates/timezone data, and has
+The application process runs as UID/GID `10001`, includes CA certificates/timezone data, and has
 neither Go nor Node tooling. Named volumes initialize writable data directories.
 If using a bind mount, make its directory writable by `10001:10001` first.
 
 ### Docker socket for Services
 
 Compose mounts `/var/run/docker.sock` so the Services section can list containers
-and read their statistics and logs. The app runs as UID `10001`, so it also needs
-the socket's group: set `DOCKER_GID` in `.env` to the output of
-`stat -c '%g' /var/run/docker.sock` on the host. With `docker run`, add
-`--volume /var/run/docker.sock:/var/run/docker.sock:ro --group-add <gid>`.
+and read their statistics and logs. No host configuration is needed: the image's
+entrypoint starts as root only to read which group owns the mounted socket, then
+runs home as UID `10001` with that group added. With `docker run`, add
+`--volume /var/run/docker.sock:/var/run/docker.sock:ro`. If you start the
+container with your own `--user`, the entrypoint cannot do this; pass
+`--group-add <socket gid>` yourself.
 Without the socket everything else keeps working and Services explains what is
 missing. **Socket access is root-equivalent on the host and container logs can
 contain secrets**; read the [Services guidance](docs/api.md#services) first.
