@@ -304,9 +304,11 @@ Each container has `id`, `name`, `image`, `state`, Docker's human-readable
 and its Compose `project`/`service` when started by Compose. Statistics are
 `cpu_percent` (100 is one full core, as in `docker stats`), `memory_usage_bytes`
 excluding reclaimable page cache, `memory_limit_bytes`, cumulative
-`network_rx_bytes`/`network_tx_bytes`, and `pids`. Docker samples each container
-for about a second, so statistics load after the list; a container that fails
-mid-reading is left out. Log lines carry `stream`, `text`, and a `timestamp` when
+`network_rx_bytes`/`network_tx_bytes`, and `pids`. CPU usage is measured between
+two requests for statistics, with nothing sampling in the background, so
+`cpu_percent` is absent on a container's first reading and after more than a
+minute without requests; the dashboard then reads once more a second later. A
+container that fails mid-reading is left out. Log lines carry `stream`, `text`, and a `timestamp` when
 Docker supplied one. `tail` accepts 1–2000 and at most 4 MiB is read. Terminal
 escape sequences are removed, and container names, images and log text are
 rendered as text, never HTML. The dashboard refreshes the list every 15 seconds

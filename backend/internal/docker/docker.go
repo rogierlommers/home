@@ -67,12 +67,33 @@ type Container struct {
 
 // Stats is a point-in-time resource reading for one running container.
 type Stats struct {
-	CPUPercent  float64
+	CPU         CPUSample
 	MemoryUsage uint64
 	MemoryLimit uint64
 	NetworkRx   uint64
 	NetworkTx   uint64
 	PIDs        uint64
+}
+
+// CPUSample holds the cumulative CPU counters of one reading. A rate needs two
+// of them; see CPUPercent.
+type CPUSample struct {
+	ContainerUsage uint64 // CPU time the container has used, in nanoseconds
+	SystemUsage    uint64 // CPU time the whole host has used, in nanoseconds
+	CPUs           uint64
+}
+
+// CPUPercent is the container's CPU usage between two samples, where 100 is one
+// full core, as in `docker stats`. It reports false when the samples cannot be
+// compared: no host counter (as on Windows), or counters that went backwards
+// because the container restarted.
+func CPUPercent(previous, current CPUSample) (float64, bool) {
+	if current.CPUs == 0 || current.SystemUsage <= previous.SystemUsage || current.ContainerUsage < previous.ContainerUsage {
+		return 0, false
+	}
+	usage := float64(current.ContainerUsage - previous.ContainerUsage)
+	system := float64(current.SystemUsage - previous.SystemUsage)
+	return usage / system * float64(current.CPUs) * 100, true
 }
 
 // Host describes the machine the daemon runs on.
@@ -277,14 +298,16 @@ func healthFromStatus(status string) string {
 	}
 }
 
-// ContainerStats takes one resource reading. Docker samples the CPU twice to
-// compute a rate, so this takes about a second per call.
+// ContainerStats takes one resource reading. It asks for a one-shot sample, so
+// Docker answers at once instead of waiting a second for a second CPU sample;
+// the caller derives the CPU rate from two readings with CPUPercent. Daemons
+// older than API 1.41 ignore one-shot and take about a second.
 func (c *Client) ContainerStats(ctx context.Context, id string) (Stats, error) {
 	if !ValidID(id) {
 		return Stats{}, ErrInvalidID
 	}
 	var raw statsResponse
-	if err := c.getJSON(ctx, "/containers/"+id+"/stats", url.Values{"stream": {"false"}}, &raw); err != nil {
+	if err := c.getJSON(ctx, "/containers/"+id+"/stats", url.Values{"stream": {"false"}, "one-shot": {"true"}}, &raw); err != nil {
 		return Stats{}, err
 	}
 	return raw.stats(), nil
@@ -301,7 +324,6 @@ type cpuStats struct {
 
 type statsResponse struct {
 	CPUStats    cpuStats `json:"cpu_stats"`
-	PreCPUStats cpuStats `json:"precpu_stats"`
 	MemoryStats struct {
 		Usage uint64            `json:"usage"`
 		Limit uint64            `json:"limit"`
@@ -320,14 +342,13 @@ type statsResponse struct {
 func (r statsResponse) stats() Stats {
 	out := Stats{MemoryLimit: r.MemoryStats.Limit, PIDs: r.PIDsStats.Current}
 
-	cpuDelta := float64(r.CPUStats.CPUUsage.TotalUsage) - float64(r.PreCPUStats.CPUUsage.TotalUsage)
-	systemDelta := float64(r.CPUStats.SystemCPUUsage) - float64(r.PreCPUStats.SystemCPUUsage)
-	cpus := float64(r.CPUStats.OnlineCPUs)
-	if cpus == 0 {
-		cpus = float64(len(r.CPUStats.CPUUsage.PercpuUsage))
+	out.CPU = CPUSample{
+		ContainerUsage: r.CPUStats.CPUUsage.TotalUsage,
+		SystemUsage:    r.CPUStats.SystemCPUUsage,
+		CPUs:           r.CPUStats.OnlineCPUs,
 	}
-	if cpuDelta > 0 && systemDelta > 0 && cpus > 0 {
-		out.CPUPercent = cpuDelta / systemDelta * cpus * 100
+	if out.CPU.CPUs == 0 {
+		out.CPU.CPUs = uint64(len(r.CPUStats.CPUUsage.PercpuUsage))
 	}
 
 	// Page cache is reclaimable, so it is not counted as the container's usage.

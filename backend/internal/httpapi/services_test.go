@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,7 +36,7 @@ func newFakeDocker(t *testing.T, handler http.HandlerFunc) string {
 }
 
 func TestServicesHandlers(t *testing.T) {
-	var writes atomic.Int32
+	var writes, statsCalls atomic.Int32
 	host := newFakeDocker(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			writes.Add(1)
@@ -50,9 +51,10 @@ func TestServicesHandlers(t *testing.T) {
 		case "/info":
 			_, _ = w.Write([]byte(`{"Name":"nas","ServerVersion":"29.1.0","NCPU":8,"MemTotal":16000000000}`))
 		case "/containers/running1/stats":
-			_, _ = w.Write([]byte(`{"cpu_stats":{"cpu_usage":{"total_usage":200},"system_cpu_usage":2000,"online_cpus":2},
-				"precpu_stats":{"cpu_usage":{"total_usage":100},"system_cpu_usage":1000},
-				"memory_stats":{"usage":500,"limit":1000},"pids_stats":{"current":3}}`))
+			// Cumulative counters: each reading uses 100 of the host's 1000 across 2 CPUs.
+			n := uint64(statsCalls.Add(1))
+			_, _ = fmt.Fprintf(w, `{"cpu_stats":{"cpu_usage":{"total_usage":%d},"system_cpu_usage":%d,"online_cpus":2},
+				"memory_stats":{"usage":500,"limit":1000},"pids_stats":{"current":3}}`, n*100, n*1000)
 		case "/containers/running2/stats":
 			// One failing container must not fail the whole reading.
 			w.WriteHeader(http.StatusInternalServerError)
@@ -97,8 +99,11 @@ func TestServicesHandlers(t *testing.T) {
 		t.Fatalf("unmarshal stats: %v", err)
 	}
 	reading, ok := stats.Stats["running1"]
-	if len(stats.Stats) != 1 || !ok || reading.CPUPercent != 20 || reading.MemoryUsageBytes != 500 || reading.PIDs != 3 {
-		t.Fatalf("stats = %+v", stats.Stats)
+	if len(stats.Stats) != 1 || !ok || reading.CPUPercent != nil || reading.MemoryUsageBytes != 500 || reading.PIDs != 3 {
+		t.Fatalf("first stats = %+v, want a reading without CPU usage", stats.Stats)
+	}
+	if strings.Contains(rec.Body.String(), "cpu_percent") {
+		t.Fatalf("first stats body = %s, want cpu_percent left out", rec.Body.String())
 	}
 
 	rec = performJSONRequest(router, http.MethodGet, "/api/services/running1/logs?tail=5", "")
