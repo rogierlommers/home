@@ -288,6 +288,47 @@ The daily worker fetches an iCalendar feed and emails next-day overlapping dutie
 to each recipient separately. All-day, timed, recurring RRULE/EXDATE, and
 cancelled events are handled. Opening the dashboard does not send notifications.
 
+## Services
+
+The Services section shows the Docker containers on the host home runs on. All
+three routes are dashboard routes behind VoidAuth; none is public or token-based.
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| GET | `/api/services` | `containers` (running first, then by name) and optional `host` facts |
+| GET | `/api/services/stats` | `stats` keyed by container ID, running containers only |
+| GET | `/api/services/{id}/logs?tail=200` | `lines` of stdout/stderr, oldest first |
+
+Each container has `id`, `name`, `image`, `state`, Docker's human-readable
+`status`, `health` when it has a health check, `created_at`, published `ports`,
+and its Compose `project`/`service` when started by Compose. Statistics are
+`cpu_percent` (100 is one full core, as in `docker stats`), `memory_usage_bytes`
+excluding reclaimable page cache, `memory_limit_bytes`, cumulative
+`network_rx_bytes`/`network_tx_bytes`, and `pids`. Docker samples each container
+for about a second, so statistics load after the list; a container that fails
+mid-reading is left out. Log lines carry `stream`, `text`, and a `timestamp` when
+Docker supplied one. `tail` accepts 1–2000 and at most 4 MiB is read. Terminal
+escape sequences are removed, and container names, images and log text are
+rendered as text, never HTML. The dashboard refreshes the list every 15 seconds
+while the section is visible; the log viewer's Live mode re-reads every 3 seconds.
+
+`DOCKER_HOST` selects the daemon (default `unix:///var/run/docker.sock`;
+`tcp://host:port` and `http(s)://host:port` also work). When Docker cannot be
+reached the routes return `503` with the reason: no socket at that path, or
+permission denied because the container user lacks the socket's group (the image
+adds that group automatically at startup unless you override its user). Other
+Docker failures return `502`, an unknown container `404`, and a malformed ID or
+`tail` `400`.
+
+home only ever sends `GET` requests to Docker: it cannot start, stop, exec into
+or change containers. That is a property of this code, not of the mount. **Access
+to the Docker socket is root-equivalent on the host**, and a `:ro` bind mount does
+not restrict the API. If that is more than you want to grant, run a socket proxy
+that allows only `GET /containers/*` (and optionally `/info`) and set
+`DOCKER_HOST=tcp://<proxy>:2375`. Logs and image names can also reveal secrets
+and internal details to anyone who reaches the dashboard, so keep these routes
+behind VoidAuth and do not add them to an ingress bypass.
+
 ## General configuration and health
 
 | Setting | Default | Meaning |
@@ -297,6 +338,7 @@ cancelled events are handled. Opening the dashboard does not send notifications.
 | `LOG_LEVEL` | info logging | `debug`, `info`, `warn` or `error` (log/slog level) |
 | `ENABLE_ACCESS_LOGS` | false | Method/path logs with queries omitted |
 | `TRUSTED_PROXIES` | empty | Narrow trusted ingress peers |
+| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker Engine API for Services |
 
 Use `.env.example` for the complete settings inventory. Existing process
 variables take precedence over an optional `.env`. Invalid numeric limits and

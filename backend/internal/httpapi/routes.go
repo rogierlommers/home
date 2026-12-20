@@ -58,6 +58,10 @@ func Register(router gin.IRouter, svc *service.Service, cfg config.Config) {
 	api.POST("/reading-list/items", h.addReadingListItem)
 	api.GET("/reading-list/items", h.listReadingListItems)
 	api.GET("/incident-manager", h.getIncidentManagerOverview)
+
+	api.GET("/services", h.listServices)
+	api.GET("/services/stats", h.listServiceStats)
+	api.GET("/services/:id/logs", h.getServiceLogs)
 }
 
 func (h handlers) openapiSpec(c *gin.Context) {

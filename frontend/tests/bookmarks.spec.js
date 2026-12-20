@@ -19,6 +19,12 @@ test("navigation and functional page headers omit the removed promotional copy",
   await page.route("**/api/incident-manager", (route) =>
     route.fulfill({ json: { timezone: "Europe/Amsterdam", duties: [] } }),
   );
+  await page.route("**/api/services", (route) =>
+    route.fulfill({ json: { containers: [] } }),
+  );
+  await page.route("**/api/services/stats", (route) =>
+    route.fulfill({ json: { stats: {} } }),
+  );
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   for (const name of [
@@ -27,6 +33,7 @@ test("navigation and functional page headers omit the removed promotional copy",
     "Storage",
     "Reading list",
     "Incidents",
+    "Services",
   ]) {
     await navigation.getByRole("button", { name, exact: true }).click();
     if (name !== "Incidents") {

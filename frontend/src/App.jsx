@@ -4,6 +4,7 @@ import {
   Bookmark,
   Check,
   ChevronRight,
+  Container,
   Files,
   House,
   Mail,
@@ -15,6 +16,7 @@ import Notify from "./components/Notify";
 import Storage from "./components/Storage";
 import ReadingList from "./components/ReadingList";
 import IncidentManager from "./components/IncidentManager";
+import Services from "./components/Services";
 import ThemeSwitch from "./components/ThemeSwitch";
 import Uptime from "./components/Uptime";
 
@@ -34,6 +36,7 @@ const pages = [
     icon: ShieldCheck,
     component: IncidentManager,
   },
+  { id: "services", name: "Services", icon: Container, component: Services },
 ];
 function initialPage() {
   try {

@@ -1,7 +1,7 @@
 # home
 
 A personal browser homepage for your favorite links, quick notes, shared files,
-reading list, and on-call calendar. A quiet, responsive interface with a clear
+reading list, on-call calendar, and Docker services. A quiet, responsive interface with a clear
 separation between a Go API and an independently built Vite/React frontend.
 The GUI uses functional section headings, compact bookmark lists, and a single
 Notify form without the introductory bookmark banner or sidebar/footer slogans.
@@ -44,6 +44,9 @@ Notify form without the introductory bookmark banner or sidebar/footer slogans.
   request diagnostics, and scheduled cleanup.
 - **Incident manager:** a read-only 14-day iCalendar overview and scheduled emails
   for the following day's duties, using Europe/Amsterdam time.
+- **Services:** a read-only view of the Docker containers on the host: state,
+  health, published ports, CPU, memory and network use, plus a log viewer with
+  stdout/stderr, timestamps and a live mode. Needs access to the Docker socket.
 
 ## Architecture
 
@@ -52,11 +55,12 @@ backend/                  Go module: API, application services, SQLite, workers
   cmd/home/               Configuration, process lifecycle, graceful shutdown
   internal/httpapi/       API handlers and secure bookmarklet compatibility flow
   internal/service/       Application behavior, SMTP/calendar/scraper workers
+  internal/docker/        Read-only Docker Engine API client for the Services section
   internal/repository/    Persistence and versioned SQLite migrations
   swagger-docs/           Generated API contract
   web/                    Static bundle delivery only; generated dist/ is ignored
 frontend/                 Standalone Vite + React project
-  src/components/         Bookmarks, Notify, Storage, Reading List, Incident Manager
+  src/components/         Bookmarks, Notify, Storage, Reading List, Incident Manager, Services
   src/api.js              Same-origin API client, request states, safe URL helpers
   tests/                  Chromium browser flows
 docs/api.md               API contracts, configuration, and security details
@@ -103,9 +107,22 @@ docker run --rm --name home --publish 127.0.0.1:3000:3000 \
   --mount type=volume,source=home-data,target=/data home:local
 ```
 
-The runtime uses UID/GID `10001`, includes CA certificates/timezone data, and has
+The application process runs as UID/GID `10001`, includes CA certificates/timezone data, and has
 neither Go nor Node tooling. Named volumes initialize writable data directories.
 If using a bind mount, make its directory writable by `10001:10001` first.
+
+### Docker socket for Services
+
+Compose mounts `/var/run/docker.sock` so the Services section can list containers
+and read their statistics and logs. No host configuration is needed: the image's
+entrypoint starts as root only to read which group owns the mounted socket, then
+runs home as UID `10001` with that group added. With `docker run`, add
+`--volume /var/run/docker.sock:/var/run/docker.sock:ro`. If you start the
+container with your own `--user`, the entrypoint cannot do this; pass
+`--group-add <socket gid>` yourself.
+Without the socket everything else keeps working and Services explains what is
+missing. **Socket access is root-equivalent on the host and container logs can
+contain secrets**; read the [Services guidance](docs/api.md#services) first.
 
 ### Persistence and backups
 

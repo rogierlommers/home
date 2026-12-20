@@ -30,6 +30,7 @@ var configEnvKeys = []string{
 	"INCIDENT_MANAGER_NOTIFICATION_EMAILS",
 	"SMTP_PORT",
 	"ENABLE_ACCESS_LOGS",
+	"DOCKER_HOST",
 }
 
 func TestLoadDefaults(t *testing.T) {
@@ -245,4 +246,24 @@ func withConfigTestEnv(t *testing.T, env map[string]string, createDotEnv bool, f
 	})
 
 	fn()
+}
+
+func TestLoadDockerHost(t *testing.T) {
+	withConfigTestEnv(t, map[string]string{}, true, func() {
+		cfg, err := Load()
+		if err != nil || cfg.DockerHost != "unix:///var/run/docker.sock" {
+			t.Fatalf("default DockerHost = %q, err = %v", cfg.DockerHost, err)
+		}
+	})
+	withConfigTestEnv(t, map[string]string{"DOCKER_HOST": " tcp://socket-proxy:2375 "}, true, func() {
+		cfg, err := Load()
+		if err != nil || cfg.DockerHost != "tcp://socket-proxy:2375" {
+			t.Fatalf("DockerHost = %q, err = %v", cfg.DockerHost, err)
+		}
+	})
+	withConfigTestEnv(t, map[string]string{"DOCKER_HOST": "ssh://host"}, true, func() {
+		if _, err := Load(); err == nil {
+			t.Fatal("Load() with an unsupported DOCKER_HOST scheme succeeded")
+		}
+	})
 }

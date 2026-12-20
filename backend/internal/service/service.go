@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"home/internal/config"
+	"home/internal/docker"
 	"home/internal/mailer"
 	"home/internal/repository"
 )
@@ -18,6 +19,7 @@ type Service struct {
 	done       chan struct{}
 	cfg        config.Config
 	httpClient *http.Client
+	docker     *docker.Client
 }
 
 type mailTask struct {
@@ -32,6 +34,13 @@ func New(store repository.Store, sender mailer.Sender, cfg config.Config) *Servi
 		sender = mailer.DisabledSender{}
 	}
 
+	// config.Load validates DOCKER_HOST; this only guards hand-built configs.
+	dockerClient, err := docker.New(cfg.DockerHost)
+	if err != nil {
+		slog.Warn("invalid docker host, using the default socket", "error", err)
+		dockerClient, _ = docker.New(docker.DefaultHost)
+	}
+
 	return &Service{
 		store:      store,
 		mailer:     sender,
@@ -39,6 +48,7 @@ func New(store repository.Store, sender mailer.Sender, cfg config.Config) *Servi
 		done:       make(chan struct{}),
 		cfg:        cfg,
 		httpClient: &http.Client{Timeout: 15 * time.Second},
+		docker:     dockerClient,
 	}
 }
 

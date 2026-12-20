@@ -170,6 +170,89 @@ definitions:
       status:
         type: string
     type: object
+  httpapi.serviceContainerResponse:
+    properties:
+      created_at:
+        type: string
+      health:
+        type: string
+      id:
+        type: string
+      image:
+        type: string
+      name:
+        type: string
+      ports:
+        items:
+          type: string
+        type: array
+      project:
+        type: string
+      service:
+        type: string
+      state:
+        type: string
+      status:
+        type: string
+    type: object
+  httpapi.serviceHostResponse:
+    properties:
+      cpus:
+        type: integer
+      memory_bytes:
+        type: integer
+      name:
+        type: string
+      version:
+        type: string
+    type: object
+  httpapi.serviceLogLineResponse:
+    properties:
+      stream:
+        type: string
+      text:
+        type: string
+      timestamp:
+        type: string
+    type: object
+  httpapi.serviceLogsResponse:
+    properties:
+      lines:
+        items:
+          $ref: '#/definitions/httpapi.serviceLogLineResponse'
+        type: array
+    type: object
+  httpapi.serviceStatsResponse:
+    properties:
+      cpu_percent:
+        type: number
+      memory_limit_bytes:
+        type: integer
+      memory_usage_bytes:
+        type: integer
+      network_rx_bytes:
+        type: integer
+      network_tx_bytes:
+        type: integer
+      pids:
+        type: integer
+    type: object
+  httpapi.servicesResponse:
+    properties:
+      containers:
+        items:
+          $ref: '#/definitions/httpapi.serviceContainerResponse'
+        type: array
+      host:
+        $ref: '#/definitions/httpapi.serviceHostResponse'
+    type: object
+  httpapi.servicesStatsResponse:
+    properties:
+      stats:
+        additionalProperties:
+          $ref: '#/definitions/httpapi.serviceStatsResponse'
+        type: object
+    type: object
   httpapi.storageDownloadResponse:
     properties:
       client_ip:
@@ -986,6 +1069,91 @@ paths:
       summary: Reading-list RSS feed
       tags:
       - reading-list
+  /api/services:
+    get:
+      description: Every container known to the Docker daemon, running ones first.
+        Host facts are omitted when the daemon does not expose them.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.servicesResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: List Docker containers on the host
+      tags:
+      - services
+  /api/services/{id}/logs:
+    get:
+      description: The last lines of stdout and stderr, oldest first, with terminal
+        escape sequences removed.
+      parameters:
+      - description: Container ID or name
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Number of lines, 1-2000 (default 200)
+        in: query
+        name: tail
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.serviceLogsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Recent log lines of one container
+      tags:
+      - services
+  /api/services/stats:
+    get:
+      description: CPU, memory, network and process counts keyed by container ID.
+        Docker samples each container for about a second, so this is slower than the
+        list.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.servicesStatsResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpapi.apiErrorResponse'
+      summary: Resource usage of running containers
+      tags:
+      - services
   /api/storage/downloads:
     get:
       produces:
