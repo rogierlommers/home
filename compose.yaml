@@ -13,6 +13,12 @@ services:
       STORAGE_UPLOAD_DIR: /data/uploads
     volumes:
       - home-data:/data
+      # Services section: lists the host's containers, their statistics and logs.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    group_add:
+      # The image runs as UID 10001 and needs the socket's group to open it.
+      # Find it with: stat -c '%g' /var/run/docker.sock
+      - "${DOCKER_GID:-999}"
     restart: unless-stopped
 volumes:
   home-data:

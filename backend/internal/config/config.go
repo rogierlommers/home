@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"home/internal/docker"
+
 	"github.com/joho/godotenv"
 )
 
@@ -44,6 +46,7 @@ type Config struct {
 	IncidentManagerICALURL       string
 	IncidentManagerNotifyAt      string
 	IncidentManagerEmails        []string
+	DockerHost                   string
 }
 
 // Load reads runtime configuration from environment variables with defaults.
@@ -85,6 +88,15 @@ func Load() (Config, error) {
 		// incident-manager notification settings
 		IncidentManagerICALURL:  strings.TrimSpace(os.Getenv("INCIDENT_MANAGER_ICAL_URL")),
 		IncidentManagerNotifyAt: "17:00",
+
+		// services (Docker) settings
+		DockerHost: strings.TrimSpace(os.Getenv("DOCKER_HOST")),
+	}
+	if cfg.DockerHost == "" {
+		cfg.DockerHost = docker.DefaultHost
+	}
+	if _, err := docker.New(cfg.DockerHost); err != nil {
+		return Config{}, fmt.Errorf("invalid DOCKER_HOST: %w", err)
 	}
 	if cfg.HostPort == "" {
 		cfg.HostPort = "0.0.0.0:3000"
