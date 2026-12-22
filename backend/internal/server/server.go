@@ -55,7 +55,7 @@ func NewHTTPServer(cfg config.Config, appBuildTime string) (*ServerContext, erro
 	// mailer setup, using SMTP if configured, otherwise a disabled sender
 	var sender mailer.Sender = mailer.DisabledSender{}
 	if cfg.SMTPHost != "" && cfg.SMTPFrom != "" {
-		slog.Info("configured SMTP mailer", "host", cfg.SMTPHost, "from", cfg.SMTPFrom)
+		slog.Info("configured SMTP mailer", "host", cfg.SMTPHost)
 		sender = mailer.NewSMTPSender(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom)
 	}
 
