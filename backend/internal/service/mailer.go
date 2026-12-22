@@ -106,7 +106,7 @@ func (s *Service) StartMailWorker() {
 				}
 				// Send email with background context (worker is not tied to request lifetime)
 				if err := s.mailer.Send(context.Background(), task.msg); err != nil {
-					slog.Error("failed to send mail", "to", task.msg.To, "error", err)
+					slog.Error("failed to send mail", "error", err)
 				}
 			case <-s.done:
 				// Drain remaining tasks before exiting
@@ -117,7 +117,7 @@ func (s *Service) StartMailWorker() {
 							return
 						}
 						if err := s.mailer.Send(context.Background(), task.msg); err != nil {
-							slog.Error("failed to send mail", "to", task.msg.To, "error", err)
+							slog.Error("failed to send mail", "error", err)
 						}
 					default:
 						return
