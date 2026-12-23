@@ -1,0 +1,6 @@
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+# Your Apple team ID; see README.
+Config/Local.xcconfig

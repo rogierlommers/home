@@ -1,0 +1,5 @@
+// Shared by every target. Put DEVELOPMENT_TEAM (and optionally BUNDLE_PREFIX) in
+// Config/Local.xcconfig, which git ignores.
+BUNDLE_PREFIX = org.lommers.home
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"
