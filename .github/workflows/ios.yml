@@ -1,0 +1,69 @@
+name: iOS
+
+# Separate from CI, so that only app changes need a Mac and the app never holds
+# back the Docker image.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: home-ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    # Intel, because GitHub is short of Apple silicon Macs: jobs on macos-26 and
+    # xcode-27 were cancelled after 15 minutes without a runner. Xcode 26 also
+    # checks that the app still builds with the iOS 26 SDK, its oldest version.
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+
+      # Catches what only the optimised device build rejects. Signing needs an Apple account.
+      - name: Build for iPhone without signing
+        working-directory: ios
+        run: |
+          xcodebuild build -project HomeCapture.xcodeproj -scheme HomeCapture \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/release CODE_SIGNING_ALLOWED=NO
+
+      - name: Test in the simulator
+        working-directory: ios
+        run: |
+          xcodebuild test -project HomeCapture.xcodeproj -scheme HomeCapture \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -derivedDataPath build/test -resultBundlePath build/tests.xcresult
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-test-results
+          path: ios/build/tests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

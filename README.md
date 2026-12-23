@@ -34,6 +34,8 @@ Notify form without the introductory bookmark banner or sidebar/footer slogans.
   Raycast-only CSV in a wide, plain-text dialog. It loads the current contents on
   opening, retains edits after save errors, and does not change category bookmarks.
   Saving an empty editor clears the CSV; Cancel discards unsaved edits.
+- **iOS:** [Home Capture](ios/README.md) sends notes, photos and voice memos from an
+  iPhone through `POST /api/external/mail/send`.
 - **Notify:** a single-panel form with private/work email destinations, attachments through picker or
   drag/drop, duplicate detection, 10 MiB per-file limit, and asynchronous delivery.
   Failed requests retain the draft and attachments; accepted requests clear them.
@@ -63,6 +65,7 @@ frontend/                 Standalone Vite + React project
   src/components/         Bookmarks, Notify, Storage, Reading List, Incident Manager, Services
   src/api.js              Same-origin API client, request states, safe URL helpers
   tests/                  Chromium browser flows
+ios/                      Home Capture, the iPhone app (SwiftUI, separate Xcode project)
 docs/api.md               API contracts, configuration, and security details
 tests/smoke.py            Disposable runtime image smoke test
 ```
@@ -240,6 +243,10 @@ runs on pull requests, pushes to `main`, and manual dispatch. It:
    and `rogierlommers/home:1.0.<run number>` to Docker Hub. The semver tag only
    goes up, so What's Up Docker can detect and roll out new releases; the
    pipeline no longer deploys itself.
+
+[`.github/workflows/ios.yml`](.github/workflows/ios.yml) tests the iPhone app in a
+simulator and makes an unsigned Release build on a macOS runner. It runs only when
+`ios/` or the workflow itself changes, and does not hold back the Docker image.
 
 Configure repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` with write
 access to `rogierlommers/home`. The token should be a Docker Hub access token, not
