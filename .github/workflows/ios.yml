@@ -1,6 +1,6 @@
-name: iOS
+name: Home Capture iOS app
 
-# Separate from CI, so that only app changes need a Mac and the app never holds
+# Separate from the web app, so that only app changes need a Mac and the app never holds
 # back the Docker image.
 on:
   push:
@@ -28,6 +28,7 @@ concurrency:
 
 jobs:
   build-and-test:
+    name: Build and test
     # Intel, because GitHub is short of Apple silicon Macs: jobs on macos-26 and
     # xcode-27 were cancelled after 15 minutes without a runner. Xcode 26 also
     # checks that the app still builds with the iOS 26 SDK, its oldest version.

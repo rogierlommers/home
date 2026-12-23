@@ -209,18 +209,9 @@ struct ComposerView: View {
             if photos.isEmpty {
                 try outbox.add(Capture(kind: .note, recipient: settings.recipient, body: note))
             } else {
-                let files = photos.enumerated().map {
-                    Mail.File(name: "photo-\(now.fileText)-\($0.offset + 1).jpg", data: $0.element.jpeg,
-                              thumbnail: $0.element.thumbnail.jpegData(compressionQuality: 0.7))
-                }
-                let batches = Mail.batches(files)
-                let title = "Photo \(now.mailText)"
-                for (index, batch) in batches.enumerated() {
-                    let part = batches.count > 1 ? " (\(index + 1)/\(batches.count))" : ""
-                    // Without a subject home uses the caption's first line.
-                    let subject = note.isEmpty || !part.isEmpty ? title + part : nil
-                    try outbox.add(Capture(kind: .photo, recipient: settings.recipient, subject: subject,
-                                           body: note.isEmpty ? title : note), files: batch)
+                let files = photos.enumerated().map { $0.element.file(number: $0.offset + 1, now: now) }
+                for (capture, batch) in Capture.photos(files, caption: note, recipient: settings.recipient, now: now) {
+                    try outbox.add(capture, files: batch)
                     // Already stored, so a failure further on must not send these again.
                     photos.removeFirst(batch.count)
                 }

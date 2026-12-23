@@ -72,3 +72,16 @@ enum Mail {
         return batches
     }
 }
+
+extension [Mail.File] {
+    var thumbnailNames: [String]? {
+        let names = filter { $0.thumbnail != nil }.map(\.name)
+        return names.isEmpty ? nil : names
+    }
+
+    func writeThumbnails(to folder: URL) throws {
+        guard thumbnailNames != nil else { return }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for file in self { try file.thumbnail?.write(to: folder.appending(path: file.name)) }
+    }
+}

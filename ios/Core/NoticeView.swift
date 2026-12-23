@@ -70,6 +70,9 @@ private extension Notice.Kind {
         }
     }
 
+}
+
+extension Notice.Kind {
     /// Problems take longer to read than "Sent".
     var duration: Duration { self == .sent ? .seconds(1) : .seconds(4) }
 }

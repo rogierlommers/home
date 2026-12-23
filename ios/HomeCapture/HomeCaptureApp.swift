@@ -10,7 +10,9 @@ struct HomeCaptureApp: App {
             ComposerView()
         }
         .onChange(of: scenePhase, initial: true) {
-            if scenePhase == .active { Task { await Outbox.shared.resume() } }
+            guard scenePhase == .active else { return }
+            if let inbox = Inbox.shared { Outbox.shared.collect(inbox) }
+            Task { await Outbox.shared.resume() }
         }
     }
 }
