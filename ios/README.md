@@ -7,7 +7,7 @@ them. It uses the existing `POST /api/external/mail/send`; no backend changes ne
 | --- | --- |
 | Note | The text. Its first line is the subject. |
 | Photo | Up to 10 photos per pick as JPEG, with an optional caption. Large sets are split over several mails of at most about 20 MB. Location and other metadata are removed. |
-| Voice memo | An `.m4a` of at most 20 minutes, with an on-device transcript as the text when the language is supported. |
+| Voice memo | An `.m4a` of at most 20 minutes. When the language is supported, the text appears while you speak and an on-device transcript of the recording becomes the mail's text. |
 
 Ways in: the app itself, Home Screen and Lock Screen widgets, Control Center, the
 Action button (choose Controls or Shortcut in iPhone Settings), Siri and Shortcuts.

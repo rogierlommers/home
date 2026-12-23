@@ -28,7 +28,8 @@ struct VoiceView: View {
             }
         }
         .padding()
-        .presentationDetents([.medium])
+        .padding(.top, 16)
+        .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(recorder.state == .recording)
         .task { await recorder.start(recipient: Settings.shared.recipient) }
         .onChange(of: recorder.state) { if recorder.state == .queued { dismiss() } }
@@ -36,7 +37,7 @@ struct VoiceView: View {
     }
 
     private var recording: some View {
-        VStack(spacing: 28) {
+        VStack(spacing: 24) {
             TimelineView(.animation(minimumInterval: 0.05, paused: recorder.state != .recording)) { context in
                 VStack(spacing: 24) {
                     let elapsed = recorder.state == .recording ? context.date.timeIntervalSince(recorder.started) : 0
@@ -48,6 +49,7 @@ struct VoiceView: View {
                         .accessibilityHidden(true)
                 }
             }
+            LiveTextView(live: recorder.live)
             Button { recorder.stop() } label: {
                 Label("Stop and send", systemImage: "stop.fill").padding(.horizontal, 12).padding(.vertical, 6)
             }
@@ -59,6 +61,31 @@ struct VoiceView: View {
                 .confirmationDialog("Discard this recording?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                     Button("Discard", role: .destructive) { recorder.discard(); dismiss() }
                 }
+        }
+    }
+}
+
+/// What is being said, with the part that may still change in grey. Follows the last line.
+private struct LiveTextView: View {
+    let live: LiveTranscript
+    @State private var position = ScrollPosition(edge: .bottom)
+
+    var body: some View {
+        if live.isListening || !live.text.isEmpty {
+            ScrollView {
+                Group {
+                    if live.text.isEmpty {
+                        Text("Listening").foregroundStyle(.secondary)
+                    } else {
+                        Text("\(Text(live.text.settled))\(Text(live.text.provisional).foregroundStyle(.secondary))")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollPosition($position)
+            .onChange(of: live.text) { position.scrollTo(edge: .bottom) }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: .infinity)
         }
     }
 }

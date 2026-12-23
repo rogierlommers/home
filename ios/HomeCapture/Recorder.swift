@@ -13,6 +13,7 @@ final class Recorder: NSObject {
 
     private(set) var state = State.idle
     private(set) var started = Date()
+    let live = LiveTranscript()
     /// Loudness from 0 to 1.
     var level: Double {
         guard let recorder, recorder.isRecording else { return 0 }
@@ -50,6 +51,7 @@ final class Recorder: NSObject {
             self.recorder = recorder
             started = Date()
             state = .recording
+            live.start()
             // A phone call ends the memo; what was said so far is kept.
             interruption = NotificationCenter.default.addObserver(
                 forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
@@ -103,6 +105,7 @@ final class Recorder: NSObject {
     }
 
     private func release() {
+        live.stop() // First: the audio session cannot be deactivated while in use.
         recorder = nil
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         interruption = nil
