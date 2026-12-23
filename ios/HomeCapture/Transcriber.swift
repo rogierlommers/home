@@ -11,11 +11,12 @@ enum Transcriber {
     /// Empty follows the iPhone's language.
     private static var language: String { UserDefaults.standard.string(forKey: languageKey) ?? "" }
 
-    private static func module() async -> DictationTranscriber? {
+    /// Nil when transcripts are off or the language is not supported.
+    static func module(_ preset: DictationTranscriber.Preset = .longDictation) async -> DictationTranscriber? {
         guard language != off else { return nil }
         let wanted = language.isEmpty ? Locale.current : Locale(identifier: language)
         guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: wanted) else { return nil }
-        return DictationTranscriber(locale: locale, preset: .longDictation)
+        return DictationTranscriber(locale: locale, preset: preset)
     }
 
     /// Downloads the language model ahead of the first memo.
