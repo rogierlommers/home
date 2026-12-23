@@ -244,6 +244,10 @@ runs on pull requests, pushes to `main`, and manual dispatch. It:
    goes up, so What's Up Docker can detect and roll out new releases; the
    pipeline no longer deploys itself.
 
+[`.github/workflows/ios.yml`](.github/workflows/ios.yml) tests the iPhone app in a
+simulator and makes an unsigned Release build on a macOS runner. It runs only when
+`ios/` or the workflow itself changes, and does not hold back the Docker image.
+
 Configure repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` with write
 access to `rogierlommers/home`. The token should be a Docker Hub access token, not
 an account password. Pull-request code never runs with these secrets; the
