@@ -28,11 +28,11 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: xcode-27
+    # Not xcode-27: jobs there wait in vain for a runner, and its simulators are
+    # unstable (actions/runner-images#15553). This also checks that the app still
+    # builds with the iOS 26 SDK, its oldest supported version.
+    runs-on: macos-26
     timeout-minutes: 30
-    env:
-      # The runner's default is older than the version the app is developed with.
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -44,13 +44,6 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available
 
-      - name: Test in the simulator
-        working-directory: ios
-        run: |
-          xcodebuild test -project HomeCapture.xcodeproj -scheme HomeCapture \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
-            -derivedDataPath build/test -resultBundlePath build/tests.xcresult
-
       # Catches what only the optimised device build rejects. Signing needs an Apple account.
       - name: Build for iPhone without signing
         working-directory: ios
@@ -58,6 +51,13 @@ jobs:
           xcodebuild build -project HomeCapture.xcodeproj -scheme HomeCapture \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build/release CODE_SIGNING_ALLOWED=NO
+
+      - name: Test in the simulator
+        working-directory: ios
+        run: |
+          xcodebuild test -project HomeCapture.xcodeproj -scheme HomeCapture \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -derivedDataPath build/test -resultBundlePath build/tests.xcresult
 
       - name: Upload test results
         if: failure()

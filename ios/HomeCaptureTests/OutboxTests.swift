@@ -8,12 +8,16 @@ private final class FakeUploader: Uploader {
     var uploads: [(id: UploadID, request: URLRequest, form: String, delay: TimeInterval)] = []
     var held: [UploadID: Bool] = [:]
     var cancelled: [UploadID] = []
+    private(set) var checks = 0
 
     func upload(_ id: UploadID, request: URLRequest, file: URL, after delay: TimeInterval) {
         uploads.append((id, request, String(decoding: (try? Data(contentsOf: file)) ?? Data(), as: UTF8.self), delay))
         held[id] = false
     }
-    func active() async -> [UploadID: Bool] { held }
+    func active() async -> [UploadID: Bool] {
+        checks += 1
+        return held
+    }
     func cancel(_ id: UploadID) { cancelled.append(id); held[id] = nil }
     func answer(_ status: Int, _ body: String = "") {
         let id = uploads.last!.id
@@ -154,11 +158,13 @@ struct OutboxTests {
         #expect(outbox.notice?.message == "The server rejected the API token.")
     }
 
-    @Test(arguments: [false, true]) func announcesUnreachableServer(started: Bool) async throws {
+    @Test(.timeLimit(.minutes(2)), arguments: [false, true]) func announcesUnreachableServer(started: Bool) async throws {
         let outbox = outbox()
         try outbox.add(note)
         uploader.held[uploader.uploads[0].id] = started
-        try await Task.sleep(for: .milliseconds(200))
+        // Wait for the check itself; how long that takes depends on the machine.
+        while uploader.checks == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        try await Task.sleep(for: .milliseconds(50))
         #expect(outbox.notice?.kind == (started ? nil : .waiting))
     }
 
@@ -218,7 +224,7 @@ struct OutboxTests {
         uploader.held = [:]
         let relaunched = Outbox(directory: directory, uploader: uploader,
                                 server: { Server(baseURL: "https://home.test", token: "secret") },
-                                transcribe: { _ in nil }, answerGrace: .milliseconds(200))
+                                transcribe: { _ in nil }, answerGrace: .seconds(2))
         let resume = Task { await relaunched.resume() }
         try await Task.sleep(for: .milliseconds(50))
         uploader.answer(202)
