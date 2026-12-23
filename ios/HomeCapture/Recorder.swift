@@ -26,6 +26,7 @@ final class Recorder: NSObject {
     private var interruption: (any NSObjectProtocol)?
     private var file = URL.temporaryDirectory
     private var attempt = 0
+    private var closing: Task<Void, Never>?
 
     func start(recipient: Recipient) async {
         guard state == .idle else { return }
@@ -39,6 +40,8 @@ final class Recorder: NSObject {
         let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).m4a")
         self.file = file
         do {
+            // Otherwise the end of the previous recording could silence this one.
+            await closing?.value
             let recorder = try await Self.open(file)
             // Cancelled in the meantime, and perhaps started again.
             guard state == .starting, attempt == self.attempt else {
@@ -109,6 +112,11 @@ final class Recorder: NSObject {
         recorder = nil
         if let interruption { NotificationCenter.default.removeObserver(interruption) }
         interruption = nil
+        closing = Task { await Self.close() }
+    }
+
+    /// Can take a while too, like opening.
+    @concurrent private nonisolated static func close() async {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
