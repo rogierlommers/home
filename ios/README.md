@@ -9,8 +9,8 @@ them. It uses the existing `POST /api/external/mail/send`; no backend changes ne
 | Photo | Up to 10 photos per pick as JPEG, with an optional caption. Large sets are split over several mails of at most about 20 MB. Location and other metadata are removed. |
 | Voice memo | An `.m4a` of at most 20 minutes. When the language is supported, the text appears while you speak and an on-device transcript of the recording becomes the mail's text. |
 
-Ways in: the app itself, Home Screen and Lock Screen widgets, Control Center, the
-Action button (choose Controls or Shortcut in iPhone Settings), Siri and Shortcuts.
+Ways in: the app itself, the share sheet of other apps (photos, text and web pages),
+Home Screen and Lock Screen widgets, Control Center, the Action button (choose Controls or Shortcut in iPhone Settings), Siri and Shortcuts.
 "Send Note" in Shortcuts sends text without opening the app.
 
 ## Install on your iPhone
@@ -53,12 +53,16 @@ background upload, and deleted only when home answers `202`.
   reason, until you fix the cause and retry.
 - Force-quitting the app stops uploads until you open it again.
 
+The share sheet sends straight away, without opening the app. If that fails, it says
+why and keeps the capture; it is sent the next time you open Home Capture.
+
 Known limits, both on the server side: `202` means home queued the mail, so a later
 SMTP failure is only visible in home's log. And if the connection breaks after home
 received a capture but before the phone got the answer, the retry arrives as a
 second mail.
 
-The token is stored in the Keychain and does not leave this device in backups. It
+The token is stored in the Keychain, shared with the share sheet through the app
+group `group.<BUNDLE_PREFIX>.capture`. It does not leave this device in backups. It
 gives access to all of `/api/external`, so rotate `API_TOKEN` if the phone is lost.
 
 ## Tests
@@ -70,4 +74,5 @@ xcodebuild test -project ios/HomeCapture.xcodeproj -scheme HomeCapture \
 
 The transcription test is skipped in the simulator, which has no speech analysis.
 To try the app against a local backend, use `http://localhost:3000`; plain HTTP is
-refused for every other host. CI does not build this app.
+refused for every other host. CI builds the app and runs these
+tests when something in `ios/` changes.

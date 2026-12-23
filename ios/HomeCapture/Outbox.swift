@@ -1,33 +1,6 @@
 import Foundation
 import Observation
 
-/// One mail waiting to be accepted by home.
-struct Capture: Codable, Identifiable, Sendable {
-    enum Kind: String, Codable, Sendable { case note, photo, voice }
-
-    var id = UUID()
-    var kind: Kind
-    var created = Date()
-    var recipient: Recipient
-    var subject: String?
-    var body: String
-    /// File names inside this capture's own directory.
-    var files: [String] = []
-    /// Files that have a thumbnail. Optional: absent in data from before thumbnails.
-    var thumbnails: [String]?
-    var needsTranscript = false
-
-    /// Goes up with every upload, so late answers for a replaced upload are recognised.
-    var attempt = 0
-    /// Handed to the system and not answered yet.
-    var submitted = false
-    var submittedAt: Date?
-    var failures = 0
-    var lastError: String?
-    /// Retrying cannot help until the user changes something.
-    var blocked = false
-}
-
 /// What the Sent list remembers. Of photos only a thumbnail is kept, of recordings nothing.
 struct SentCapture: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
@@ -106,15 +79,6 @@ protocol Uploader: AnyObject {
     func cancel(_ id: UploadID)
 }
 
-/// The outcome of a send, for the UI to show briefly.
-struct Notice: Identifiable, Equatable {
-    enum Kind { case sent, waiting, failed }
-
-    let id = UUID()
-    let kind: Kind
-    let message: String
-}
-
 /// Stores every capture on disk first and removes it only once home answers 202.
 @MainActor @Observable
 final class Outbox {
@@ -169,15 +133,11 @@ final class Outbox {
     func add(_ capture: Capture, files: [Mail.File] = []) throws {
         var capture = capture
         capture.files = files.map(\.name)
-        let small = files.filter { $0.thumbnail != nil }
-        if !small.isEmpty { capture.thumbnails = small.map(\.name) }
+        capture.thumbnails = files.thumbnailNames
         let folder = folder(capture.id)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            if !small.isEmpty {
-                try FileManager.default.createDirectory(at: thumbnailFolder(capture.id), withIntermediateDirectories: true)
-                for file in small { try file.thumbnail!.write(to: thumbnail(capture.id, file.name)) }
-            }
+            try files.writeThumbnails(to: thumbnailFolder(capture.id))
             for file in files { try file.data.write(to: folder.appending(path: file.name)) }
             try write(capture)
         } catch {
@@ -206,6 +166,26 @@ final class Outbox {
         }
         captures.append(capture)
         process(capture.id)
+    }
+
+    /// Takes over what the share extension left: sent captures for the history, others to send.
+    func collect(_ inbox: Inbox) {
+        for parcel in inbox.ready() {
+            let capture = parcel.capture
+            // Already taken over if the app stopped halfway through.
+            if self[capture.id] == nil, !sent.contains(where: { $0.id == capture.id }) {
+                do {
+                    let files = try inbox.files(of: parcel)
+                    if parcel.state == .sent {
+                        try files.writeThumbnails(to: thumbnailFolder(capture.id))
+                        remember(capture, sent: parcel.updated)
+                    } else {
+                        try add(capture, files: files)
+                    }
+                } catch { continue }
+            }
+            inbox.remove(capture.id)
+        }
     }
 
     // MARK: Sending
@@ -293,14 +273,12 @@ final class Outbox {
         guard let capture = self[id], let server = server() else { return }
         let boundary = "home-\(UUID().uuidString)"
         do {
-            var fields = [("body", Mail.wrap(capture.body)), ("recipient", capture.recipient.rawValue)]
-            if let subject = capture.subject { fields.append(("subject", subject)) }
             let folder = folder(id)
             let files = try capture.files.map {
                 Mail.File(name: $0, data: try Data(contentsOf: folder.appending(path: $0)))
             }
             let form = folder.appending(path: "form")
-            try Mail.form(boundary: boundary, fields: fields, files: files).write(to: form, options: .atomic)
+            try Mail.form(boundary: boundary, fields: capture.fields, files: files).write(to: form, options: .atomic)
             change(id) { $0.attempt += 1; $0.submitted = true; $0.submittedAt = Date() }
             uploader.upload(self[id]!.uploadID, request: server.mailRequest(boundary: boundary),
                             file: form, after: delay)
@@ -334,12 +312,7 @@ final class Outbox {
         switch result {
         case .answered(202, _):
             notice = Notice(kind: .sent, message: "Accepted by your home app")
-            sent.insert(SentCapture(id: capture.id, kind: capture.kind, recipient: capture.recipient,
-                                    text: capture.body, fileCount: capture.files.count,
-                                    thumbnails: capture.thumbnails, sent: Date()), at: 0)
-            for old in sent.dropFirst(Self.sentLimit) { removeThumbnails(old.id) }
-            sent = Array(sent.prefix(Self.sentLimit))
-            writeSent()
+            remember(capture, sent: Date())
             remove(capture.id)
             return
         case .answered(let status, let body):
@@ -361,6 +334,16 @@ final class Outbox {
             notice = Notice(kind: .waiting, message: "\(message) It is retried automatically.")
         }
         if !blocked { submit(capture.id, after: Self.delay(failures: capture.failures + 1)) }
+    }
+
+    private func remember(_ capture: Capture, sent date: Date) {
+        sent.append(SentCapture(id: capture.id, kind: capture.kind, recipient: capture.recipient,
+                                text: capture.body, fileCount: capture.files.count,
+                                thumbnails: capture.thumbnails, sent: date))
+        sent.sort { $0.sent > $1.sent }
+        for old in sent.dropFirst(Self.sentLimit) { removeThumbnails(old.id) }
+        sent = Array(sent.prefix(Self.sentLimit))
+        writeSent()
     }
 
     /// 30 s, 1 min, 2 min, … up to an hour.
@@ -423,17 +406,4 @@ extension Capture {
 
     /// Without an answer long enough that the server is probably unreachable.
     var isWaiting: Bool { submitted && Date().timeIntervalSince(submittedAt ?? .distantPast) > 10 }
-}
-
-extension Date {
-    /// ASCII on purpose: home puts subjects in the mail header unencoded.
-    var mailText: String { Self.format("d MMM yyyy HH:mm", self) }
-    var fileText: String { Self.format("yyyyMMdd-HHmmss", self) }
-
-    private static func format(_ pattern: String, _ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = pattern
-        return formatter.string(from: date)
-    }
 }
