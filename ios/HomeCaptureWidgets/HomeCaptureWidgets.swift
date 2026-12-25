@@ -30,28 +30,52 @@ struct StaticProvider: TimelineProvider {
 struct QuickCaptureWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "quick-capture", provider: StaticProvider()) { _ in
-            HStack(spacing: 10) {
-                button("Note", "square.and.pencil", CaptureNoteIntent())
-                button("Photo", "camera", CapturePhotoIntent())
-                button("Voice", "mic", CaptureVoiceIntent())
-            }
-            .containerBackground(.background, for: .widget)
+            QuickCaptureView()
+                .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Quick Capture")
         .description("Note, photo or voice memo to your home app.")
-        .supportedFamilies([.systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+private struct QuickCaptureView: View {
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if family == .systemSmall {
+            VStack(spacing: 8) {
+                note
+                HStack(spacing: 8) {
+                    photo
+                    voice
+                }
+            }
+        } else {
+            HStack(spacing: 10) {
+                note
+                photo
+                voice
+            }
+        }
     }
 
-    private func button(_ title: LocalizedStringKey, _ image: String, _ intent: some AppIntent) -> some View {
+    private var note: some View { button("Note", "square.and.pencil", CaptureNoteIntent()) }
+    private var photo: some View { button("Photo", "camera", CapturePhotoIntent(), titled: family != .systemSmall) }
+    private var voice: some View { button("Voice", "mic", CaptureVoiceIntent(), titled: family != .systemSmall) }
+
+    private func button(_ title: LocalizedStringKey, _ image: String, _ intent: some AppIntent,
+                        titled: Bool = true) -> some View {
         Button(intent: intent) {
-            VStack(spacing: 8) {
+            VStack(spacing: family == .systemSmall ? 4 : 8) {
                 Image(systemName: image).font(.title2)
-                Text(title).font(.subheadline)
+                if titled { Text(title).font(.subheadline) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.fill.tertiary, in: .rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }
 
