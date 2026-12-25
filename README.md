@@ -228,7 +228,8 @@ private service names where relevant.
 ## GitHub Actions and publishing
 
 [`.github/workflows/build-application.yml`](.github/workflows/build-application.yml)
-runs on pull requests, pushes to `main`, and manual dispatch. It:
+runs on pull requests, pushes to `main`, and manual dispatch. Pull requests and
+pushes that only change `ios/` or the iOS workflow are skipped. It:
 
 1. Installs Node.js 24 and the Go version from `backend/go.mod`, with lockfile-aware
    dependency caching for both project directories.

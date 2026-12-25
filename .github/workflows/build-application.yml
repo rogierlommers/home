@@ -1,10 +1,17 @@
 name: Home web app
 
+# Changes to only the iPhone app are skipped, so they do not publish a new Docker image.
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
   pull_request:
+    paths-ignore:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
   workflow_dispatch:
 
 permissions:
